@@ -2,23 +2,56 @@
  * Search code command implementation
  */
 
+import type { AxiosInstance } from 'axios';
 import { BaseCommand } from '../../core/base-command.js';
 import type { CommandContext } from '../../core/interfaces/commands.js';
 import type {
   IContextService,
   IOutputService,
 } from '../../core/interfaces/services.js';
-import type {
-  SearchApi,
-  SearchCodeSearchResult,
-  SearchLine,
-} from '../../generated/api.js';
+import type { CommitFile } from '../../generated/api.js';
 import type { GlobalOptions } from '../../types/config.js';
 import {
   BBError,
   ErrorCode,
   rethrowWithNotFoundContext,
 } from '../../types/errors.js';
+
+// Bitbucket dropped the code search endpoints from its published OpenAPI spec
+// after deprecating them on November 1, 2026, so the generated client no longer
+// has a SearchApi. The command calls the endpoint directly on the shared axios
+// instance (same auth, retry and error handling) for as long as Bitbucket
+// still serves it. The response types below mirror the last published spec.
+interface SearchSegment {
+  text?: string;
+  match?: boolean;
+}
+
+interface SearchLine {
+  line?: number;
+  segments?: SearchSegment[];
+}
+
+interface SearchContentMatch {
+  lines?: SearchLine[];
+}
+
+interface SearchCodeSearchResult {
+  type?: string;
+  content_match_count?: number;
+  content_matches?: SearchContentMatch[];
+  path_matches?: SearchSegment[];
+  file?: CommitFile;
+}
+
+interface SearchResultPage {
+  size?: number;
+  page?: number;
+  pagelen?: number;
+  next?: string;
+  previous?: string;
+  values?: SearchCodeSearchResult[];
+}
 
 // The default response omits the repository of each matched file, which a
 // workspace-wide search cannot do without.
@@ -35,7 +68,7 @@ export class SearchCodeCommand extends BaseCommand<SearchCodeOptions, void> {
   public readonly description = 'Search code in a workspace';
 
   constructor(
-    private readonly searchApi: SearchApi,
+    private readonly axios: AxiosInstance,
     private readonly contextService: IContextService,
     output: IOutputService
   ) {
@@ -65,10 +98,17 @@ export class SearchCodeCommand extends BaseCommand<SearchCodeOptions, void> {
       {
         options,
         fetchPage: async (page, pagelen) => {
-          const response = await this.searchApi
-            .searchWorkspace(
-              { workspace, searchQuery, page, pagelen },
-              { params: { fields: REPOSITORY_FIELDS } }
+          const response = await this.axios
+            .get<SearchResultPage>(
+              `/workspaces/${encodeURIComponent(workspace)}/search/code`,
+              {
+                params: {
+                  search_query: searchQuery,
+                  page,
+                  pagelen,
+                  fields: REPOSITORY_FIELDS,
+                },
+              }
             )
             .catch((error: unknown) =>
               rethrowWithNotFoundContext(

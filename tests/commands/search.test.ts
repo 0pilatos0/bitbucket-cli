@@ -1,24 +1,22 @@
 /**
- * Search command tests
+ * Search command tests, against the mock Bitbucket server: the code search
+ * endpoint is no longer in the published spec, so the command calls it on the
+ * shared axios instance and these tests check the request on the wire.
  */
 
-import { describe, it, expect } from 'bun:test';
-import axios, { type InternalAxiosRequestConfig } from 'axios';
+import { afterAll, describe, it, expect } from 'bun:test';
 import { SearchCodeCommand } from '../../src/commands/search/code.command.js';
-import {
-  createMockAdapter,
-  createMockContextService,
-  createMockOutputService,
-} from '../setup.js';
+import { createMockContextService } from '../setup.js';
 import { APIError, ErrorCode } from '../../src/types/errors.js';
 import {
-  SearchApi,
-  type SearchCodeSearchResult,
-} from '../../src/generated/api.js';
+  paginatedEnvelope,
+  startCommandHarness,
+  type MockBitbucketServer,
+  type MockResponse,
+} from '../helpers/mock-bitbucket.js';
 import { getTableRows, getJsonPayload } from '../helpers/output-logs.js';
-import { fakeApi } from '../helpers/fake-api.js';
 
-const mockResult: SearchCodeSearchResult = {
+const mockResult = {
   type: 'code_search_result',
   content_match_count: 1,
   content_matches: [
@@ -47,59 +45,53 @@ const mockResult: SearchCodeSearchResult = {
   },
 };
 
-interface SearchCall {
-  request: {
-    workspace?: string;
-    searchQuery?: string;
-    page?: number;
-    pagelen?: number;
-  };
-  axiosOptions?: { params?: Record<string, unknown> };
-}
+const servers: MockBitbucketServer[] = [];
 
-function createMockSearchApi(
+afterAll(async () => {
+  await Promise.all(servers.map((server) => server.stop()));
+});
+
+const isSearchPath = (pathname: string): boolean =>
+  /\/workspaces\/[^/]+\/search\/code$/.test(pathname);
+
+async function startSearch(
   options: {
-    results?: SearchCodeSearchResult[];
-    error?: unknown;
-    calls?: SearchCall[];
+    results?: unknown[];
+    error?: MockResponse;
+    context?: Parameters<typeof createMockContextService>[0];
   } = {}
-): SearchApi {
+) {
   const results = options.results ?? [mockResult];
-
-  return fakeApi<SearchApi>({
-    searchWorkspace: async (
-      request: SearchCall['request'],
-      axiosOptions?: SearchCall['axiosOptions']
-    ) => {
-      options.calls?.push({ request, axiosOptions });
-      if (options.error) {
-        throw options.error;
-      }
-      const page = request.page ?? 1;
-      const pagelen = request.pagelen ?? 10;
-      const start = (page - 1) * pagelen;
-      const end = start + pagelen;
-      return {
-        data: {
-          values: results.slice(start, end),
-          page,
-          pagelen,
-          size: results.length,
-          next: end < results.length ? `https://next?page=${page + 1}` : null,
-        },
-      };
+  const harness = await startCommandHarness([
+    {
+      matchPathname: isSearchPath,
+      respond: ({ path, query }) => {
+        if (options.error) {
+          return options.error;
+        }
+        return {
+          body: paginatedEnvelope(results, {
+            page: Number.parseInt(query.get('page') ?? '1', 10),
+            pagelen: Number.parseInt(query.get('pagelen') ?? '10', 10),
+            baseUrl: harness.server.url,
+            path,
+          }),
+        };
+      },
     },
-  });
+  ]);
+  servers.push(harness.server);
+  const command = new SearchCodeCommand(
+    harness.axios(),
+    createMockContextService(options.context ?? { defaultWorkspace: 'acme' }),
+    harness.output
+  );
+  return { ...harness, command };
 }
 
 describe('SearchCodeCommand', () => {
   it('renders repository, path, line and matched text', async () => {
-    const output = createMockOutputService();
-    const command = new SearchCodeCommand(
-      createMockSearchApi(),
-      createMockContextService({ defaultWorkspace: 'acme' }),
-      output
-    );
+    const { command, output } = await startSearch();
 
     await command.execute({ query: ['foo'] }, { globalOptions: {} });
 
@@ -111,102 +103,71 @@ describe('SearchCodeCommand', () => {
     ]);
   });
 
-  it('joins query words and requests the repository of each match', async () => {
-    const calls: SearchCall[] = [];
-    const command = new SearchCodeCommand(
-      createMockSearchApi({ calls }),
-      createMockContextService({ defaultWorkspace: 'acme' }),
-      createMockOutputService()
-    );
+  it('puts the query, pagination and fields on the wire', async () => {
+    const { command, server } = await startSearch();
 
     await command.execute(
-      { query: ['foo', 'lang:python'] },
+      { query: ['foo', 'lang:python'], limit: '5' },
       { globalOptions: {} }
     );
 
-    expect(calls[0]?.request).toMatchObject({
-      workspace: 'acme',
-      searchQuery: 'foo lang:python',
-      page: 1,
-    });
-    expect(calls[0]?.axiosOptions?.params).toEqual({
-      fields: '+values.file.commit.repository',
-    });
+    const request = server.requests[0];
+    expect(request?.method).toBe('GET');
+    expect(request?.path).toEndWith('/workspaces/acme/search/code');
+    expect(request?.query.get('search_query')).toBe('foo lang:python');
+    expect(request?.query.get('page')).toBe('1');
+    expect(request?.query.get('pagelen')).toBe('5');
+    expect(request?.query.get('fields')).toBe('+values.file.commit.repository');
   });
 
-  it('puts the query, pagination and fields on the wire through the generated client', async () => {
-    const requests: InternalAxiosRequestConfig[] = [];
-    const { adapter } = createMockAdapter(
-      [{ status: 200, data: { values: [mockResult], size: 1 } }],
-      { onRequest: (config) => requests.push(config) }
-    );
-    const command = new SearchCodeCommand(
-      new SearchApi(
-        undefined,
-        'https://api.example.test/2.0',
-        axios.create({ adapter })
-      ),
-      createMockContextService({ defaultWorkspace: 'acme' }),
-      createMockOutputService()
-    );
+  it('fetches later pages with --all', async () => {
+    // More results than one maximum-size page holds.
+    const results = Array.from({ length: 150 }, (_, index) => ({
+      ...mockResult,
+      file: { ...mockResult.file, path: `src/file-${index}.py` },
+    }));
+    const { command, output, server } = await startSearch({ results });
 
-    await command.execute(
-      { query: ['foo'], limit: '5' },
-      { globalOptions: { repo: 'demo' } }
-    );
+    await command.execute({ query: ['foo'], all: true }, { globalOptions: {} });
 
-    const url = new URL(axios.getUri(requests[0]));
-    expect(url.pathname).toBe('/2.0/workspaces/acme/search/code');
-    expect(url.searchParams.get('search_query')).toBe('foo repo:demo');
-    expect(url.searchParams.get('page')).toBe('1');
-    expect(url.searchParams.get('pagelen')).toBe('5');
-    expect(url.searchParams.get('fields')).toBe(
-      '+values.file.commit.repository'
-    );
+    const paths = getTableRows(output.logs).map((row) => row[1]);
+    expect(paths).toHaveLength(150);
+    expect(paths.at(-1)).toBe('src/file-149.py');
+    const pages = server.requests.map((request) => request.query.get('page'));
+    expect(pages[0]).toBe('1');
+    expect(pages.length).toBeGreaterThan(1);
   });
 
   it('scopes the query to --repo', async () => {
-    const calls: SearchCall[] = [];
-    const command = new SearchCodeCommand(
-      createMockSearchApi({ calls }),
-      createMockContextService({ defaultWorkspace: 'acme' }),
-      createMockOutputService()
-    );
+    const { command, server } = await startSearch();
 
     await command.execute(
       { query: ['foo'] },
       { globalOptions: { repo: 'demo' } }
     );
 
-    expect(calls[0]?.request.searchQuery).toBe('foo repo:demo');
+    expect(server.requests[0]?.query.get('search_query')).toBe('foo repo:demo');
   });
 
   it('prefers --workspace, then the git remote workspace', async () => {
-    const calls: SearchCall[] = [];
-    const fromGit = new SearchCodeCommand(
-      createMockSearchApi({ calls }),
-      createMockContextService({ workspace: 'git-ws', repoSlug: 'repo' }),
-      createMockOutputService()
-    );
-    await fromGit.execute({ query: ['foo'] }, { globalOptions: {} });
-    await fromGit.execute(
+    const { command, server } = await startSearch({
+      context: { workspace: 'git-ws', repoSlug: 'repo' },
+    });
+
+    await command.execute({ query: ['foo'] }, { globalOptions: {} });
+    await command.execute(
       { query: ['foo'], workspace: 'explicit' },
       { globalOptions: {} }
     );
 
-    expect(calls.map((call) => call.request.workspace)).toEqual([
-      'git-ws',
-      'explicit',
+    expect(server.requests.map((request) => request.path)).toEqual([
+      expect.stringMatching(/\/workspaces\/git-ws\/search\/code$/),
+      expect.stringMatching(/\/workspaces\/explicit\/search\/code$/),
     ]);
   });
 
   it('emits the { workspace, query, count, results } envelope', async () => {
-    const output = createMockOutputService();
-    const command = new SearchCodeCommand(
-      createMockSearchApi(),
-      createMockContextService({ defaultWorkspace: 'acme' }),
-      output
-    );
+    const { command, output } = await startSearch();
 
     await command.execute(
       { query: ['foo'] },
@@ -227,12 +188,7 @@ describe('SearchCodeCommand', () => {
   });
 
   it('shows the empty state', async () => {
-    const output = createMockOutputService();
-    const command = new SearchCodeCommand(
-      createMockSearchApi({ results: [] }),
-      createMockContextService({ defaultWorkspace: 'acme' }),
-      output
-    );
+    const { command, output } = await startSearch({ results: [] });
 
     await command.execute({ query: ['nothing'] }, { globalOptions: {} });
 
@@ -242,14 +198,9 @@ describe('SearchCodeCommand', () => {
   });
 
   it('leaves LINE and MATCH empty for a path-only match', async () => {
-    const output = createMockOutputService();
-    const command = new SearchCodeCommand(
-      createMockSearchApi({
-        results: [{ ...mockResult, content_matches: [] }],
-      }),
-      createMockContextService({ defaultWorkspace: 'acme' }),
-      output
-    );
+    const { command, output } = await startSearch({
+      results: [{ ...mockResult, content_matches: [] }],
+    });
 
     await command.execute({ query: ['foo'] }, { globalOptions: {} });
 
@@ -259,11 +210,12 @@ describe('SearchCodeCommand', () => {
   });
 
   it('explains a 404 as code search being unavailable', async () => {
-    const command = new SearchCodeCommand(
-      createMockSearchApi({ error: new APIError('Not found', 404) }),
-      createMockContextService({ defaultWorkspace: 'acme' }),
-      createMockOutputService()
-    );
+    const { command } = await startSearch({
+      error: {
+        status: 404,
+        body: { type: 'error', error: { message: 'Not found' } },
+      },
+    });
 
     const error = await command
       .execute({ query: ['foo'] }, { globalOptions: {} })
@@ -279,37 +231,35 @@ describe('SearchCodeCommand', () => {
     );
   });
 
-  it('passes other API errors through unchanged', async () => {
-    const original = new APIError('Invalid search query', 400);
-    const command = new SearchCodeCommand(
-      createMockSearchApi({ error: original }),
-      createMockContextService({ defaultWorkspace: 'acme' }),
-      createMockOutputService()
-    );
+  it('passes other API errors through', async () => {
+    const { command } = await startSearch({
+      error: {
+        status: 400,
+        body: { type: 'error', error: { message: 'Invalid search query' } },
+      },
+    });
 
-    await expect(
-      command.execute({ query: ['foo'] }, { globalOptions: {} })
-    ).rejects.toBe(original);
+    const error = await command
+      .execute({ query: ['foo'] }, { globalOptions: {} })
+      .catch((e: unknown) => e);
+
+    expect(error).toBeInstanceOf(APIError);
+    expect((error as APIError).statusCode).toBe(400);
+    expect((error as APIError).message).toContain('Invalid search query');
+    expect((error as APIError).message).not.toContain('Code search');
   });
 
   it('rejects a blank query', async () => {
-    const command = new SearchCodeCommand(
-      createMockSearchApi(),
-      createMockContextService({ defaultWorkspace: 'acme' }),
-      createMockOutputService()
-    );
+    const { command, server } = await startSearch();
 
     await expect(
       command.execute({ query: ['  '] }, { globalOptions: {} })
     ).rejects.toThrow('A search query is required.');
+    expect(server.requests).toHaveLength(0);
   });
 
   it('fails without a resolvable workspace', async () => {
-    const command = new SearchCodeCommand(
-      createMockSearchApi(),
-      createMockContextService(),
-      createMockOutputService()
-    );
+    const { command } = await startSearch({ context: {} });
 
     await expect(
       command.execute({ query: ['foo'] }, { globalOptions: {} })

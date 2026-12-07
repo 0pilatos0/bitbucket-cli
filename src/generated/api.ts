@@ -828,7 +828,7 @@ export interface MergeQueue extends ModelObject {
      */
     'name': string;
     /**
-     * The configuration state returned by the merge queue service. Known values are `ACTIVE`, `PAUSED`, `DRAINING`, `SUSPENDED`, `INACTIVE`, and `UNKNOWN`. `ACTIVE` accepts entries; `PAUSED` accepts entries but pauses landing; `DRAINING` and `SUSPENDED` block entry; `INACTIVE` does not require queueing. Unknown values are returned unchanged and follow the existing queue behavior: only `DRAINING` and `SUSPENDED` block entry.
+     * The configuration state returned by the merge queue service. Known values are `ACTIVE`, `DRAINING`, `INACTIVE`, and `UNKNOWN`. `ACTIVE` accepts entries; `DRAINING` blocks entry; `INACTIVE` does not require queueing. Unknown values are returned unchanged. The merge endpoint only accepts new entries when the state is `ACTIVE`.
      */
     'state': string;
 }
@@ -2937,6 +2937,10 @@ export interface Project extends ModelObject {
      *  Indicates whether the project contains publicly visible repositories. Note that private projects cannot contain public repositories.
      */
     'has_publicly_visible_repos'?: boolean;
+    /**
+     * Whether signed commits are required for this project:  - true when the workspace is on a Premium plan and enforcement is enabled at the project or the   workspace level; - otherwise false.
+     */
+    'enforced_signed_commits'?: boolean;
 }
 export interface ProjectBranchingModel extends ModelObject {
     /**
@@ -3500,7 +3504,7 @@ export interface Repository extends ModelObject {
      */
     'fork_policy'?: RepositoryForkPolicyEnum;
     /**
-     * Whether signed commits are required for this repository: true when the workspace has Premium and the repository, its project, or its workspace enforces them; otherwise false.
+     * Whether signed commits are required for this repository:  - true when the workspace is on a Premium plan and enforcement is enabled at the repository, project,   or workspace level; - otherwise false.
      */
     'enforced_signed_commits'?: boolean;
     'project'?: Project;
@@ -3615,33 +3619,6 @@ export const RequestBodyForPipelineSchedulePOSTRequestTargetRefTypeEnum = {
 
 export type RequestBodyForPipelineSchedulePOSTRequestTargetRefTypeEnum = typeof RequestBodyForPipelineSchedulePOSTRequestTargetRefTypeEnum[keyof typeof RequestBodyForPipelineSchedulePOSTRequestTargetRefTypeEnum];
 
-export interface SearchCodeSearchResult {
-    'type'?: string;
-    'content_match_count'?: number;
-    'content_matches'?: Array<SearchContentMatch>;
-    'path_matches'?: Array<SearchSegment>;
-    'file'?: CommitFile;
-}
-export interface SearchContentMatch {
-    'lines'?: Array<SearchLine>;
-}
-export interface SearchLine {
-    'line'?: number;
-    'segments'?: Array<SearchSegment>;
-}
-export interface SearchResultPage {
-    'size'?: number;
-    'page'?: number;
-    'pagelen'?: number;
-    'query_substituted'?: boolean;
-    'next'?: string;
-    'previous'?: string;
-    'values'?: Array<SearchCodeSearchResult>;
-}
-export interface SearchSegment {
-    'text'?: string;
-    'match'?: boolean;
-}
 export interface Snippet extends ModelObject {
     'id'?: number;
     'title'?: string;
@@ -3941,7 +3918,7 @@ export interface Workspace extends ModelObject {
      */
     'is_personal'?: boolean;
     /**
-     * The workspace\'s stored signed-commit enforcement setting. Unset values are returned as false. Enforcement requires a Premium plan.
+     * Whether signed commits are required for this workspace:  - true when enforcement is enabled at the workspace level, even if the workspace is no longer on a   Premium plan. Signed commits are only enforced on a Premium plan; - otherwise false.
      */
     'enforced_signed_commits'?: boolean;
     /**
@@ -21529,7 +21506,7 @@ export type GetPipelinesForRepositorySortEnum = typeof GetPipelinesForRepository
 export const ProjectsApiAxiosParamCreator = function (configuration?: Configuration) {
     return {
         /**
-         * Creates a new project.  Note that the avatar has to be embedded as either a data-url or a URL to an external image as shown in the examples below:  ``` $ body=$(cat << EOF {     \"name\": \"Mars Project\",     \"key\": \"MARS\",     \"description\": \"Software for colonizing mars.\",     \"links\": {         \"avatar\": {             \"href\": \"data:image/gif;base64,R0lGODlhEAAQAMQAAORHHOVSKudfOulrSOp3WOyDZu6QdvCchPGolfO0o/...\"         }     },     \"is_private\": false } EOF ) $ curl -H \"Content-Type: application/json\" \\        -X POST \\        -d \"$body\" \\        https://api.bitbucket.org/2.0/workspaces/teams-in-space/projects/ | jq . {   // Serialized project document } ```  or even:  ``` $ body=$(cat << EOF {     \"name\": \"Mars Project\",     \"key\": \"MARS\",     \"description\": \"Software for colonizing mars.\",     \"links\": {         \"avatar\": {             \"href\": \"http://i.imgur.com/72tRx4w.gif\"         }     },     \"is_private\": false } EOF ) $ curl -H \"Content-Type: application/json\" \\        -X POST \\        -d \"$body\" \\        https://api.bitbucket.org/2.0/workspaces/teams-in-space/projects/ | jq . {   // Serialized project document } ```
+         * Creates a new project.  Note: Setting `enforced_signed_commits` requires the workspace to be on a Premium plan. Cannot be disabled while the setting is enforced at the workspace level.  Note that the avatar has to be embedded as either a data-url or a URL to an external image as shown in the examples below:  ``` $ body=$(cat << EOF {     \"name\": \"Mars Project\",     \"key\": \"MARS\",     \"description\": \"Software for colonizing mars.\",     \"links\": {         \"avatar\": {             \"href\": \"data:image/gif;base64,R0lGODlhEAAQAMQAAORHHOVSKudfOulrSOp3WOyDZu6QdvCchPGolfO0o/...\"         }     },     \"is_private\": false } EOF ) $ curl -H \"Content-Type: application/json\" \\        -X POST \\        -d \"$body\" \\        https://api.bitbucket.org/2.0/workspaces/teams-in-space/projects/ | jq . {   // Serialized project document } ```  or even:  ``` $ body=$(cat << EOF {     \"name\": \"Mars Project\",     \"key\": \"MARS\",     \"description\": \"Software for colonizing mars.\",     \"links\": {         \"avatar\": {             \"href\": \"http://i.imgur.com/72tRx4w.gif\"         }     },     \"is_private\": false } EOF ) $ curl -H \"Content-Type: application/json\" \\        -X POST \\        -d \"$body\" \\        https://api.bitbucket.org/2.0/workspaces/teams-in-space/projects/ | jq . {   // Serialized project document } ```
          * @summary Create a project in a workspace
          * @param {string} workspace This can either be the workspace ID (slug) or the workspace UUID surrounded by curly-braces, for example: &#x60;{workspace UUID}&#x60;. 
          * @param {Project} body 
@@ -22311,7 +22288,7 @@ export const ProjectsApiAxiosParamCreator = function (configuration?: Configurat
             };
         },
         /**
-         * Since this endpoint can be used to both update and to create a project, the request body depends on the intent.  #### Creation  See the POST documentation for the project collection for an example of the request body.  Note: The `key` should not be specified in the body of request (since it is already present in the URL). The `name` is required, everything else is optional.  #### Update  See the POST documentation for the project collection for an example of the request body.  Note: The key is not required in the body (since it is already in the URL). The key may be specified in the body, if the intent is to change the key itself. In such a scenario, the location of the project is changed and is returned in the `Location` header of the response.
+         * Since this endpoint can be used to both update and to create a project, the request body depends on the intent.  #### Creation  See the POST documentation for the project collection for an example of the request body.  Note: The `key` should not be specified in the body of request (since it is already present in the URL). The `name` is required, everything else is optional.  #### Update  See the POST documentation for the project collection for an example of the request body.  Note: The key is not required in the body (since it is already in the URL). The key may be specified in the body, if the intent is to change the key itself. In such a scenario, the location of the project is changed and is returned in the `Location` header of the response.  Note: Changing the `enforced_signed_commits` setting requires the workspace to be on a Premium plan. Cannot be disabled while the setting is enforced at the workspace level.
          * @summary Update a project for a workspace
          * @param {string} projectKey The project in question. This is the actual &#x60;key&#x60; assigned to the project. 
          * @param {string} workspace This can either be the workspace ID (slug) or the workspace UUID surrounded by curly-braces, for example: &#x60;{workspace UUID}&#x60;. 
@@ -22374,7 +22351,7 @@ export const ProjectsApiFp = function(configuration?: Configuration) {
     const localVarAxiosParamCreator = ProjectsApiAxiosParamCreator(configuration)
     return {
         /**
-         * Creates a new project.  Note that the avatar has to be embedded as either a data-url or a URL to an external image as shown in the examples below:  ``` $ body=$(cat << EOF {     \"name\": \"Mars Project\",     \"key\": \"MARS\",     \"description\": \"Software for colonizing mars.\",     \"links\": {         \"avatar\": {             \"href\": \"data:image/gif;base64,R0lGODlhEAAQAMQAAORHHOVSKudfOulrSOp3WOyDZu6QdvCchPGolfO0o/...\"         }     },     \"is_private\": false } EOF ) $ curl -H \"Content-Type: application/json\" \\        -X POST \\        -d \"$body\" \\        https://api.bitbucket.org/2.0/workspaces/teams-in-space/projects/ | jq . {   // Serialized project document } ```  or even:  ``` $ body=$(cat << EOF {     \"name\": \"Mars Project\",     \"key\": \"MARS\",     \"description\": \"Software for colonizing mars.\",     \"links\": {         \"avatar\": {             \"href\": \"http://i.imgur.com/72tRx4w.gif\"         }     },     \"is_private\": false } EOF ) $ curl -H \"Content-Type: application/json\" \\        -X POST \\        -d \"$body\" \\        https://api.bitbucket.org/2.0/workspaces/teams-in-space/projects/ | jq . {   // Serialized project document } ```
+         * Creates a new project.  Note: Setting `enforced_signed_commits` requires the workspace to be on a Premium plan. Cannot be disabled while the setting is enforced at the workspace level.  Note that the avatar has to be embedded as either a data-url or a URL to an external image as shown in the examples below:  ``` $ body=$(cat << EOF {     \"name\": \"Mars Project\",     \"key\": \"MARS\",     \"description\": \"Software for colonizing mars.\",     \"links\": {         \"avatar\": {             \"href\": \"data:image/gif;base64,R0lGODlhEAAQAMQAAORHHOVSKudfOulrSOp3WOyDZu6QdvCchPGolfO0o/...\"         }     },     \"is_private\": false } EOF ) $ curl -H \"Content-Type: application/json\" \\        -X POST \\        -d \"$body\" \\        https://api.bitbucket.org/2.0/workspaces/teams-in-space/projects/ | jq . {   // Serialized project document } ```  or even:  ``` $ body=$(cat << EOF {     \"name\": \"Mars Project\",     \"key\": \"MARS\",     \"description\": \"Software for colonizing mars.\",     \"links\": {         \"avatar\": {             \"href\": \"http://i.imgur.com/72tRx4w.gif\"         }     },     \"is_private\": false } EOF ) $ curl -H \"Content-Type: application/json\" \\        -X POST \\        -d \"$body\" \\        https://api.bitbucket.org/2.0/workspaces/teams-in-space/projects/ | jq . {   // Serialized project document } ```
          * @summary Create a project in a workspace
          * @param {string} workspace This can either be the workspace ID (slug) or the workspace UUID surrounded by curly-braces, for example: &#x60;{workspace UUID}&#x60;. 
          * @param {Project} body 
@@ -22595,7 +22572,7 @@ export const ProjectsApiFp = function(configuration?: Configuration) {
             return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
         },
         /**
-         * Since this endpoint can be used to both update and to create a project, the request body depends on the intent.  #### Creation  See the POST documentation for the project collection for an example of the request body.  Note: The `key` should not be specified in the body of request (since it is already present in the URL). The `name` is required, everything else is optional.  #### Update  See the POST documentation for the project collection for an example of the request body.  Note: The key is not required in the body (since it is already in the URL). The key may be specified in the body, if the intent is to change the key itself. In such a scenario, the location of the project is changed and is returned in the `Location` header of the response.
+         * Since this endpoint can be used to both update and to create a project, the request body depends on the intent.  #### Creation  See the POST documentation for the project collection for an example of the request body.  Note: The `key` should not be specified in the body of request (since it is already present in the URL). The `name` is required, everything else is optional.  #### Update  See the POST documentation for the project collection for an example of the request body.  Note: The key is not required in the body (since it is already in the URL). The key may be specified in the body, if the intent is to change the key itself. In such a scenario, the location of the project is changed and is returned in the `Location` header of the response.  Note: Changing the `enforced_signed_commits` setting requires the workspace to be on a Premium plan. Cannot be disabled while the setting is enforced at the workspace level.
          * @summary Update a project for a workspace
          * @param {string} projectKey The project in question. This is the actual &#x60;key&#x60; assigned to the project. 
          * @param {string} workspace This can either be the workspace ID (slug) or the workspace UUID surrounded by curly-braces, for example: &#x60;{workspace UUID}&#x60;. 
@@ -22619,7 +22596,7 @@ export const ProjectsApiFactory = function (configuration?: Configuration, baseP
     const localVarFp = ProjectsApiFp(configuration)
     return {
         /**
-         * Creates a new project.  Note that the avatar has to be embedded as either a data-url or a URL to an external image as shown in the examples below:  ``` $ body=$(cat << EOF {     \"name\": \"Mars Project\",     \"key\": \"MARS\",     \"description\": \"Software for colonizing mars.\",     \"links\": {         \"avatar\": {             \"href\": \"data:image/gif;base64,R0lGODlhEAAQAMQAAORHHOVSKudfOulrSOp3WOyDZu6QdvCchPGolfO0o/...\"         }     },     \"is_private\": false } EOF ) $ curl -H \"Content-Type: application/json\" \\        -X POST \\        -d \"$body\" \\        https://api.bitbucket.org/2.0/workspaces/teams-in-space/projects/ | jq . {   // Serialized project document } ```  or even:  ``` $ body=$(cat << EOF {     \"name\": \"Mars Project\",     \"key\": \"MARS\",     \"description\": \"Software for colonizing mars.\",     \"links\": {         \"avatar\": {             \"href\": \"http://i.imgur.com/72tRx4w.gif\"         }     },     \"is_private\": false } EOF ) $ curl -H \"Content-Type: application/json\" \\        -X POST \\        -d \"$body\" \\        https://api.bitbucket.org/2.0/workspaces/teams-in-space/projects/ | jq . {   // Serialized project document } ```
+         * Creates a new project.  Note: Setting `enforced_signed_commits` requires the workspace to be on a Premium plan. Cannot be disabled while the setting is enforced at the workspace level.  Note that the avatar has to be embedded as either a data-url or a URL to an external image as shown in the examples below:  ``` $ body=$(cat << EOF {     \"name\": \"Mars Project\",     \"key\": \"MARS\",     \"description\": \"Software for colonizing mars.\",     \"links\": {         \"avatar\": {             \"href\": \"data:image/gif;base64,R0lGODlhEAAQAMQAAORHHOVSKudfOulrSOp3WOyDZu6QdvCchPGolfO0o/...\"         }     },     \"is_private\": false } EOF ) $ curl -H \"Content-Type: application/json\" \\        -X POST \\        -d \"$body\" \\        https://api.bitbucket.org/2.0/workspaces/teams-in-space/projects/ | jq . {   // Serialized project document } ```  or even:  ``` $ body=$(cat << EOF {     \"name\": \"Mars Project\",     \"key\": \"MARS\",     \"description\": \"Software for colonizing mars.\",     \"links\": {         \"avatar\": {             \"href\": \"http://i.imgur.com/72tRx4w.gif\"         }     },     \"is_private\": false } EOF ) $ curl -H \"Content-Type: application/json\" \\        -X POST \\        -d \"$body\" \\        https://api.bitbucket.org/2.0/workspaces/teams-in-space/projects/ | jq . {   // Serialized project document } ```
          * @summary Create a project in a workspace
          * @param {ProjectsApiWorkspacesWorkspaceProjectsPostRequest} requestParameters Request parameters.
          * @param {*} [options] Override http request option.
@@ -22769,7 +22746,7 @@ export const ProjectsApiFactory = function (configuration?: Configuration, baseP
             return localVarFp.workspacesWorkspaceProjectsProjectKeyPermissionsConfigUsersSelectedUserIdPut(requestParameters.projectKey, requestParameters.selectedUserId, requestParameters.workspace, requestParameters.body, options).then((request) => request(axios, basePath));
         },
         /**
-         * Since this endpoint can be used to both update and to create a project, the request body depends on the intent.  #### Creation  See the POST documentation for the project collection for an example of the request body.  Note: The `key` should not be specified in the body of request (since it is already present in the URL). The `name` is required, everything else is optional.  #### Update  See the POST documentation for the project collection for an example of the request body.  Note: The key is not required in the body (since it is already in the URL). The key may be specified in the body, if the intent is to change the key itself. In such a scenario, the location of the project is changed and is returned in the `Location` header of the response.
+         * Since this endpoint can be used to both update and to create a project, the request body depends on the intent.  #### Creation  See the POST documentation for the project collection for an example of the request body.  Note: The `key` should not be specified in the body of request (since it is already present in the URL). The `name` is required, everything else is optional.  #### Update  See the POST documentation for the project collection for an example of the request body.  Note: The key is not required in the body (since it is already in the URL). The key may be specified in the body, if the intent is to change the key itself. In such a scenario, the location of the project is changed and is returned in the `Location` header of the response.  Note: Changing the `enforced_signed_commits` setting requires the workspace to be on a Premium plan. Cannot be disabled while the setting is enforced at the workspace level.
          * @summary Update a project for a workspace
          * @param {ProjectsApiWorkspacesWorkspaceProjectsProjectKeyPutRequest} requestParameters Request parameters.
          * @param {*} [options] Override http request option.
@@ -22786,7 +22763,7 @@ export const ProjectsApiFactory = function (configuration?: Configuration, baseP
  */
 export interface ProjectsApiInterface {
     /**
-     * Creates a new project.  Note that the avatar has to be embedded as either a data-url or a URL to an external image as shown in the examples below:  ``` $ body=$(cat << EOF {     \"name\": \"Mars Project\",     \"key\": \"MARS\",     \"description\": \"Software for colonizing mars.\",     \"links\": {         \"avatar\": {             \"href\": \"data:image/gif;base64,R0lGODlhEAAQAMQAAORHHOVSKudfOulrSOp3WOyDZu6QdvCchPGolfO0o/...\"         }     },     \"is_private\": false } EOF ) $ curl -H \"Content-Type: application/json\" \\        -X POST \\        -d \"$body\" \\        https://api.bitbucket.org/2.0/workspaces/teams-in-space/projects/ | jq . {   // Serialized project document } ```  or even:  ``` $ body=$(cat << EOF {     \"name\": \"Mars Project\",     \"key\": \"MARS\",     \"description\": \"Software for colonizing mars.\",     \"links\": {         \"avatar\": {             \"href\": \"http://i.imgur.com/72tRx4w.gif\"         }     },     \"is_private\": false } EOF ) $ curl -H \"Content-Type: application/json\" \\        -X POST \\        -d \"$body\" \\        https://api.bitbucket.org/2.0/workspaces/teams-in-space/projects/ | jq . {   // Serialized project document } ```
+     * Creates a new project.  Note: Setting `enforced_signed_commits` requires the workspace to be on a Premium plan. Cannot be disabled while the setting is enforced at the workspace level.  Note that the avatar has to be embedded as either a data-url or a URL to an external image as shown in the examples below:  ``` $ body=$(cat << EOF {     \"name\": \"Mars Project\",     \"key\": \"MARS\",     \"description\": \"Software for colonizing mars.\",     \"links\": {         \"avatar\": {             \"href\": \"data:image/gif;base64,R0lGODlhEAAQAMQAAORHHOVSKudfOulrSOp3WOyDZu6QdvCchPGolfO0o/...\"         }     },     \"is_private\": false } EOF ) $ curl -H \"Content-Type: application/json\" \\        -X POST \\        -d \"$body\" \\        https://api.bitbucket.org/2.0/workspaces/teams-in-space/projects/ | jq . {   // Serialized project document } ```  or even:  ``` $ body=$(cat << EOF {     \"name\": \"Mars Project\",     \"key\": \"MARS\",     \"description\": \"Software for colonizing mars.\",     \"links\": {         \"avatar\": {             \"href\": \"http://i.imgur.com/72tRx4w.gif\"         }     },     \"is_private\": false } EOF ) $ curl -H \"Content-Type: application/json\" \\        -X POST \\        -d \"$body\" \\        https://api.bitbucket.org/2.0/workspaces/teams-in-space/projects/ | jq . {   // Serialized project document } ```
      * @summary Create a project in a workspace
      * @param {ProjectsApiWorkspacesWorkspaceProjectsPostRequest} requestParameters Request parameters.
      * @param {*} [options] Override http request option.
@@ -22921,7 +22898,7 @@ export interface ProjectsApiInterface {
     workspacesWorkspaceProjectsProjectKeyPermissionsConfigUsersSelectedUserIdPut(requestParameters: ProjectsApiWorkspacesWorkspaceProjectsProjectKeyPermissionsConfigUsersSelectedUserIdPutRequest, options?: RawAxiosRequestConfig): AxiosPromise<ProjectUserPermission>;
 
     /**
-     * Since this endpoint can be used to both update and to create a project, the request body depends on the intent.  #### Creation  See the POST documentation for the project collection for an example of the request body.  Note: The `key` should not be specified in the body of request (since it is already present in the URL). The `name` is required, everything else is optional.  #### Update  See the POST documentation for the project collection for an example of the request body.  Note: The key is not required in the body (since it is already in the URL). The key may be specified in the body, if the intent is to change the key itself. In such a scenario, the location of the project is changed and is returned in the `Location` header of the response.
+     * Since this endpoint can be used to both update and to create a project, the request body depends on the intent.  #### Creation  See the POST documentation for the project collection for an example of the request body.  Note: The `key` should not be specified in the body of request (since it is already present in the URL). The `name` is required, everything else is optional.  #### Update  See the POST documentation for the project collection for an example of the request body.  Note: The key is not required in the body (since it is already in the URL). The key may be specified in the body, if the intent is to change the key itself. In such a scenario, the location of the project is changed and is returned in the `Location` header of the response.  Note: Changing the `enforced_signed_commits` setting requires the workspace to be on a Premium plan. Cannot be disabled while the setting is enforced at the workspace level.
      * @summary Update a project for a workspace
      * @param {ProjectsApiWorkspacesWorkspaceProjectsProjectKeyPutRequest} requestParameters Request parameters.
      * @param {*} [options] Override http request option.
@@ -23230,7 +23207,7 @@ export interface ProjectsApiWorkspacesWorkspaceProjectsProjectKeyPutRequest {
  */
 export class ProjectsApi extends BaseAPI implements ProjectsApiInterface {
     /**
-     * Creates a new project.  Note that the avatar has to be embedded as either a data-url or a URL to an external image as shown in the examples below:  ``` $ body=$(cat << EOF {     \"name\": \"Mars Project\",     \"key\": \"MARS\",     \"description\": \"Software for colonizing mars.\",     \"links\": {         \"avatar\": {             \"href\": \"data:image/gif;base64,R0lGODlhEAAQAMQAAORHHOVSKudfOulrSOp3WOyDZu6QdvCchPGolfO0o/...\"         }     },     \"is_private\": false } EOF ) $ curl -H \"Content-Type: application/json\" \\        -X POST \\        -d \"$body\" \\        https://api.bitbucket.org/2.0/workspaces/teams-in-space/projects/ | jq . {   // Serialized project document } ```  or even:  ``` $ body=$(cat << EOF {     \"name\": \"Mars Project\",     \"key\": \"MARS\",     \"description\": \"Software for colonizing mars.\",     \"links\": {         \"avatar\": {             \"href\": \"http://i.imgur.com/72tRx4w.gif\"         }     },     \"is_private\": false } EOF ) $ curl -H \"Content-Type: application/json\" \\        -X POST \\        -d \"$body\" \\        https://api.bitbucket.org/2.0/workspaces/teams-in-space/projects/ | jq . {   // Serialized project document } ```
+     * Creates a new project.  Note: Setting `enforced_signed_commits` requires the workspace to be on a Premium plan. Cannot be disabled while the setting is enforced at the workspace level.  Note that the avatar has to be embedded as either a data-url or a URL to an external image as shown in the examples below:  ``` $ body=$(cat << EOF {     \"name\": \"Mars Project\",     \"key\": \"MARS\",     \"description\": \"Software for colonizing mars.\",     \"links\": {         \"avatar\": {             \"href\": \"data:image/gif;base64,R0lGODlhEAAQAMQAAORHHOVSKudfOulrSOp3WOyDZu6QdvCchPGolfO0o/...\"         }     },     \"is_private\": false } EOF ) $ curl -H \"Content-Type: application/json\" \\        -X POST \\        -d \"$body\" \\        https://api.bitbucket.org/2.0/workspaces/teams-in-space/projects/ | jq . {   // Serialized project document } ```  or even:  ``` $ body=$(cat << EOF {     \"name\": \"Mars Project\",     \"key\": \"MARS\",     \"description\": \"Software for colonizing mars.\",     \"links\": {         \"avatar\": {             \"href\": \"http://i.imgur.com/72tRx4w.gif\"         }     },     \"is_private\": false } EOF ) $ curl -H \"Content-Type: application/json\" \\        -X POST \\        -d \"$body\" \\        https://api.bitbucket.org/2.0/workspaces/teams-in-space/projects/ | jq . {   // Serialized project document } ```
      * @summary Create a project in a workspace
      * @param {ProjectsApiWorkspacesWorkspaceProjectsPostRequest} requestParameters Request parameters.
      * @param {*} [options] Override http request option.
@@ -23395,7 +23372,7 @@ export class ProjectsApi extends BaseAPI implements ProjectsApiInterface {
     }
 
     /**
-     * Since this endpoint can be used to both update and to create a project, the request body depends on the intent.  #### Creation  See the POST documentation for the project collection for an example of the request body.  Note: The `key` should not be specified in the body of request (since it is already present in the URL). The `name` is required, everything else is optional.  #### Update  See the POST documentation for the project collection for an example of the request body.  Note: The key is not required in the body (since it is already in the URL). The key may be specified in the body, if the intent is to change the key itself. In such a scenario, the location of the project is changed and is returned in the `Location` header of the response.
+     * Since this endpoint can be used to both update and to create a project, the request body depends on the intent.  #### Creation  See the POST documentation for the project collection for an example of the request body.  Note: The `key` should not be specified in the body of request (since it is already present in the URL). The `name` is required, everything else is optional.  #### Update  See the POST documentation for the project collection for an example of the request body.  Note: The key is not required in the body (since it is already in the URL). The key may be specified in the body, if the intent is to change the key itself. In such a scenario, the location of the project is changed and is returned in the `Location` header of the response.  Note: Changing the `enforced_signed_commits` setting requires the workspace to be on a Premium plan. Cannot be disabled while the setting is enforced at the workspace level.
      * @summary Update a project for a workspace
      * @param {ProjectsApiWorkspacesWorkspaceProjectsProjectKeyPutRequest} requestParameters Request parameters.
      * @param {*} [options] Override http request option.
@@ -33435,7 +33412,7 @@ export const RepositoriesApiAxiosParamCreator = function (configuration?: Config
             };
         },
         /**
-         * Creates a new repository.  Note: In order to set the project for the newly created repository, pass in either the project key or the project UUID as part of the request body as shown in the examples below:  ``` $ curl -X POST -H \"Content-Type: application/json\" -d \'{     \"scm\": \"git\",     \"project\": {         \"key\": \"MARS\"     } }\' https://api.bitbucket.org/2.0/repositories/teamsinspace/hablanding ```  or  ``` $ curl -X POST -H \"Content-Type: application/json\" -d \'{     \"scm\": \"git\",     \"project\": {         \"key\": \"{ba516952-992a-4c2d-acbd-17d502922f96}\"     } }\' https://api.bitbucket.org/2.0/repositories/teamsinspace/hablanding ```  The project must be assigned for all repositories. If the project is not provided, the repository is automatically assigned to the oldest project in the workspace.  Note: In the examples above, the workspace ID `teamsinspace`, and/or the repository name `hablanding` can be replaced by UUIDs.
+         * Creates a new repository.  Note: In order to set the project for the newly created repository, pass in either the project key or the project UUID as part of the request body as shown in the examples below:  ``` $ curl -X POST -H \"Content-Type: application/json\" -d \'{     \"scm\": \"git\",     \"project\": {         \"key\": \"MARS\"     } }\' https://api.bitbucket.org/2.0/repositories/teamsinspace/hablanding ```  or  ``` $ curl -X POST -H \"Content-Type: application/json\" -d \'{     \"scm\": \"git\",     \"project\": {         \"key\": \"{ba516952-992a-4c2d-acbd-17d502922f96}\"     } }\' https://api.bitbucket.org/2.0/repositories/teamsinspace/hablanding ```  The project must be assigned for all repositories. If the project is not provided, the repository is automatically assigned to the oldest project in the workspace.  Note: In order to require signed commits for the newly created repository, pass in `enforced_signed_commits` as part of the request body as shown in the example below. This requires the workspace to be on a Premium plan. Cannot be disabled while the setting is enforced at the project or workspace level.  ``` $ curl -X POST -H \"Content-Type: application/json\" -d \'{     \"enforced_signed_commits\": true }\' https://api.bitbucket.org/2.0/repositories/teamsinspace/hablanding ```  Note: In the examples above, the workspace ID `teamsinspace`, and/or the repository name `hablanding` can be replaced by UUIDs.
          * @summary Create a repository
          * @param {string} repoSlug This can either be the repository slug or the UUID of the repository, surrounded by curly-braces, for example: &#x60;{repository UUID}&#x60;. 
          * @param {string} workspace This can either be the workspace ID (slug) or the workspace UUID surrounded by curly-braces, for example: &#x60;{workspace UUID}&#x60;. 
@@ -33487,7 +33464,7 @@ export const RepositoriesApiAxiosParamCreator = function (configuration?: Config
             };
         },
         /**
-         * Since this endpoint can be used to both update and to create a repository, the request body depends on the intent.  #### Creation  See the POST documentation for the repository endpoint for an example of the request body.  #### Update  Note: Changing the `name` of the repository will cause the location to be changed. This is because the URL of the repo is derived from the name (a process called slugification). In such a scenario, it is possible for the request to fail if the newly created slug conflicts with an existing repository\'s slug. But if there is no conflict, the new location will be returned in the `Location` header of the response.
+         * Since this endpoint can be used to both update and to create a repository, the request body depends on the intent.  #### Creation  See the POST documentation for the repository endpoint for an example of the request body.  #### Update  Note: Changing the `name` of the repository will cause the location to be changed. This is because the URL of the repo is derived from the name (a process called slugification). In such a scenario, it is possible for the request to fail if the newly created slug conflicts with an existing repository\'s slug. But if there is no conflict, the new location will be returned in the `Location` header of the response.  Note: Changing the `enforced_signed_commits` setting requires the workspace to be on a Premium plan. Cannot be disabled while the setting is enforced at the project or workspace level.
          * @summary Update a repository
          * @param {string} repoSlug This can either be the repository slug or the UUID of the repository, surrounded by curly-braces, for example: &#x60;{repository UUID}&#x60;. 
          * @param {string} workspace This can either be the workspace ID (slug) or the workspace UUID surrounded by curly-braces, for example: &#x60;{workspace UUID}&#x60;. 
@@ -34218,7 +34195,7 @@ export const RepositoriesApiFp = function(configuration?: Configuration) {
             return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
         },
         /**
-         * Creates a new repository.  Note: In order to set the project for the newly created repository, pass in either the project key or the project UUID as part of the request body as shown in the examples below:  ``` $ curl -X POST -H \"Content-Type: application/json\" -d \'{     \"scm\": \"git\",     \"project\": {         \"key\": \"MARS\"     } }\' https://api.bitbucket.org/2.0/repositories/teamsinspace/hablanding ```  or  ``` $ curl -X POST -H \"Content-Type: application/json\" -d \'{     \"scm\": \"git\",     \"project\": {         \"key\": \"{ba516952-992a-4c2d-acbd-17d502922f96}\"     } }\' https://api.bitbucket.org/2.0/repositories/teamsinspace/hablanding ```  The project must be assigned for all repositories. If the project is not provided, the repository is automatically assigned to the oldest project in the workspace.  Note: In the examples above, the workspace ID `teamsinspace`, and/or the repository name `hablanding` can be replaced by UUIDs.
+         * Creates a new repository.  Note: In order to set the project for the newly created repository, pass in either the project key or the project UUID as part of the request body as shown in the examples below:  ``` $ curl -X POST -H \"Content-Type: application/json\" -d \'{     \"scm\": \"git\",     \"project\": {         \"key\": \"MARS\"     } }\' https://api.bitbucket.org/2.0/repositories/teamsinspace/hablanding ```  or  ``` $ curl -X POST -H \"Content-Type: application/json\" -d \'{     \"scm\": \"git\",     \"project\": {         \"key\": \"{ba516952-992a-4c2d-acbd-17d502922f96}\"     } }\' https://api.bitbucket.org/2.0/repositories/teamsinspace/hablanding ```  The project must be assigned for all repositories. If the project is not provided, the repository is automatically assigned to the oldest project in the workspace.  Note: In order to require signed commits for the newly created repository, pass in `enforced_signed_commits` as part of the request body as shown in the example below. This requires the workspace to be on a Premium plan. Cannot be disabled while the setting is enforced at the project or workspace level.  ``` $ curl -X POST -H \"Content-Type: application/json\" -d \'{     \"enforced_signed_commits\": true }\' https://api.bitbucket.org/2.0/repositories/teamsinspace/hablanding ```  Note: In the examples above, the workspace ID `teamsinspace`, and/or the repository name `hablanding` can be replaced by UUIDs.
          * @summary Create a repository
          * @param {string} repoSlug This can either be the repository slug or the UUID of the repository, surrounded by curly-braces, for example: &#x60;{repository UUID}&#x60;. 
          * @param {string} workspace This can either be the workspace ID (slug) or the workspace UUID surrounded by curly-braces, for example: &#x60;{workspace UUID}&#x60;. 
@@ -34233,7 +34210,7 @@ export const RepositoriesApiFp = function(configuration?: Configuration) {
             return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
         },
         /**
-         * Since this endpoint can be used to both update and to create a repository, the request body depends on the intent.  #### Creation  See the POST documentation for the repository endpoint for an example of the request body.  #### Update  Note: Changing the `name` of the repository will cause the location to be changed. This is because the URL of the repo is derived from the name (a process called slugification). In such a scenario, it is possible for the request to fail if the newly created slug conflicts with an existing repository\'s slug. But if there is no conflict, the new location will be returned in the `Location` header of the response.
+         * Since this endpoint can be used to both update and to create a repository, the request body depends on the intent.  #### Creation  See the POST documentation for the repository endpoint for an example of the request body.  #### Update  Note: Changing the `name` of the repository will cause the location to be changed. This is because the URL of the repo is derived from the name (a process called slugification). In such a scenario, it is possible for the request to fail if the newly created slug conflicts with an existing repository\'s slug. But if there is no conflict, the new location will be returned in the `Location` header of the response.  Note: Changing the `enforced_signed_commits` setting requires the workspace to be on a Premium plan. Cannot be disabled while the setting is enforced at the project or workspace level.
          * @summary Update a repository
          * @param {string} repoSlug This can either be the repository slug or the UUID of the repository, surrounded by curly-braces, for example: &#x60;{repository UUID}&#x60;. 
          * @param {string} workspace This can either be the workspace ID (slug) or the workspace UUID surrounded by curly-braces, for example: &#x60;{workspace UUID}&#x60;. 
@@ -34556,7 +34533,7 @@ export const RepositoriesApiFactory = function (configuration?: Configuration, b
             return localVarFp.repositoriesWorkspaceRepoSlugPermissionsConfigUsersSelectedUserIdPut(requestParameters.repoSlug, requestParameters.selectedUserId, requestParameters.workspace, requestParameters.body, options).then((request) => request(axios, basePath));
         },
         /**
-         * Creates a new repository.  Note: In order to set the project for the newly created repository, pass in either the project key or the project UUID as part of the request body as shown in the examples below:  ``` $ curl -X POST -H \"Content-Type: application/json\" -d \'{     \"scm\": \"git\",     \"project\": {         \"key\": \"MARS\"     } }\' https://api.bitbucket.org/2.0/repositories/teamsinspace/hablanding ```  or  ``` $ curl -X POST -H \"Content-Type: application/json\" -d \'{     \"scm\": \"git\",     \"project\": {         \"key\": \"{ba516952-992a-4c2d-acbd-17d502922f96}\"     } }\' https://api.bitbucket.org/2.0/repositories/teamsinspace/hablanding ```  The project must be assigned for all repositories. If the project is not provided, the repository is automatically assigned to the oldest project in the workspace.  Note: In the examples above, the workspace ID `teamsinspace`, and/or the repository name `hablanding` can be replaced by UUIDs.
+         * Creates a new repository.  Note: In order to set the project for the newly created repository, pass in either the project key or the project UUID as part of the request body as shown in the examples below:  ``` $ curl -X POST -H \"Content-Type: application/json\" -d \'{     \"scm\": \"git\",     \"project\": {         \"key\": \"MARS\"     } }\' https://api.bitbucket.org/2.0/repositories/teamsinspace/hablanding ```  or  ``` $ curl -X POST -H \"Content-Type: application/json\" -d \'{     \"scm\": \"git\",     \"project\": {         \"key\": \"{ba516952-992a-4c2d-acbd-17d502922f96}\"     } }\' https://api.bitbucket.org/2.0/repositories/teamsinspace/hablanding ```  The project must be assigned for all repositories. If the project is not provided, the repository is automatically assigned to the oldest project in the workspace.  Note: In order to require signed commits for the newly created repository, pass in `enforced_signed_commits` as part of the request body as shown in the example below. This requires the workspace to be on a Premium plan. Cannot be disabled while the setting is enforced at the project or workspace level.  ``` $ curl -X POST -H \"Content-Type: application/json\" -d \'{     \"enforced_signed_commits\": true }\' https://api.bitbucket.org/2.0/repositories/teamsinspace/hablanding ```  Note: In the examples above, the workspace ID `teamsinspace`, and/or the repository name `hablanding` can be replaced by UUIDs.
          * @summary Create a repository
          * @param {RepositoriesApiRepositoriesWorkspaceRepoSlugPostRequest} requestParameters Request parameters.
          * @param {*} [options] Override http request option.
@@ -34566,7 +34543,7 @@ export const RepositoriesApiFactory = function (configuration?: Configuration, b
             return localVarFp.repositoriesWorkspaceRepoSlugPost(requestParameters.repoSlug, requestParameters.workspace, requestParameters.body, options).then((request) => request(axios, basePath));
         },
         /**
-         * Since this endpoint can be used to both update and to create a repository, the request body depends on the intent.  #### Creation  See the POST documentation for the repository endpoint for an example of the request body.  #### Update  Note: Changing the `name` of the repository will cause the location to be changed. This is because the URL of the repo is derived from the name (a process called slugification). In such a scenario, it is possible for the request to fail if the newly created slug conflicts with an existing repository\'s slug. But if there is no conflict, the new location will be returned in the `Location` header of the response.
+         * Since this endpoint can be used to both update and to create a repository, the request body depends on the intent.  #### Creation  See the POST documentation for the repository endpoint for an example of the request body.  #### Update  Note: Changing the `name` of the repository will cause the location to be changed. This is because the URL of the repo is derived from the name (a process called slugification). In such a scenario, it is possible for the request to fail if the newly created slug conflicts with an existing repository\'s slug. But if there is no conflict, the new location will be returned in the `Location` header of the response.  Note: Changing the `enforced_signed_commits` setting requires the workspace to be on a Premium plan. Cannot be disabled while the setting is enforced at the project or workspace level.
          * @summary Update a repository
          * @param {RepositoriesApiRepositoriesWorkspaceRepoSlugPutRequest} requestParameters Request parameters.
          * @param {*} [options] Override http request option.
@@ -34823,7 +34800,7 @@ export interface RepositoriesApiInterface {
     repositoriesWorkspaceRepoSlugPermissionsConfigUsersSelectedUserIdPut(requestParameters: RepositoriesApiRepositoriesWorkspaceRepoSlugPermissionsConfigUsersSelectedUserIdPutRequest, options?: RawAxiosRequestConfig): AxiosPromise<RepositoryUserPermission>;
 
     /**
-     * Creates a new repository.  Note: In order to set the project for the newly created repository, pass in either the project key or the project UUID as part of the request body as shown in the examples below:  ``` $ curl -X POST -H \"Content-Type: application/json\" -d \'{     \"scm\": \"git\",     \"project\": {         \"key\": \"MARS\"     } }\' https://api.bitbucket.org/2.0/repositories/teamsinspace/hablanding ```  or  ``` $ curl -X POST -H \"Content-Type: application/json\" -d \'{     \"scm\": \"git\",     \"project\": {         \"key\": \"{ba516952-992a-4c2d-acbd-17d502922f96}\"     } }\' https://api.bitbucket.org/2.0/repositories/teamsinspace/hablanding ```  The project must be assigned for all repositories. If the project is not provided, the repository is automatically assigned to the oldest project in the workspace.  Note: In the examples above, the workspace ID `teamsinspace`, and/or the repository name `hablanding` can be replaced by UUIDs.
+     * Creates a new repository.  Note: In order to set the project for the newly created repository, pass in either the project key or the project UUID as part of the request body as shown in the examples below:  ``` $ curl -X POST -H \"Content-Type: application/json\" -d \'{     \"scm\": \"git\",     \"project\": {         \"key\": \"MARS\"     } }\' https://api.bitbucket.org/2.0/repositories/teamsinspace/hablanding ```  or  ``` $ curl -X POST -H \"Content-Type: application/json\" -d \'{     \"scm\": \"git\",     \"project\": {         \"key\": \"{ba516952-992a-4c2d-acbd-17d502922f96}\"     } }\' https://api.bitbucket.org/2.0/repositories/teamsinspace/hablanding ```  The project must be assigned for all repositories. If the project is not provided, the repository is automatically assigned to the oldest project in the workspace.  Note: In order to require signed commits for the newly created repository, pass in `enforced_signed_commits` as part of the request body as shown in the example below. This requires the workspace to be on a Premium plan. Cannot be disabled while the setting is enforced at the project or workspace level.  ``` $ curl -X POST -H \"Content-Type: application/json\" -d \'{     \"enforced_signed_commits\": true }\' https://api.bitbucket.org/2.0/repositories/teamsinspace/hablanding ```  Note: In the examples above, the workspace ID `teamsinspace`, and/or the repository name `hablanding` can be replaced by UUIDs.
      * @summary Create a repository
      * @param {RepositoriesApiRepositoriesWorkspaceRepoSlugPostRequest} requestParameters Request parameters.
      * @param {*} [options] Override http request option.
@@ -34832,7 +34809,7 @@ export interface RepositoriesApiInterface {
     repositoriesWorkspaceRepoSlugPost(requestParameters: RepositoriesApiRepositoriesWorkspaceRepoSlugPostRequest, options?: RawAxiosRequestConfig): AxiosPromise<Repository>;
 
     /**
-     * Since this endpoint can be used to both update and to create a repository, the request body depends on the intent.  #### Creation  See the POST documentation for the repository endpoint for an example of the request body.  #### Update  Note: Changing the `name` of the repository will cause the location to be changed. This is because the URL of the repo is derived from the name (a process called slugification). In such a scenario, it is possible for the request to fail if the newly created slug conflicts with an existing repository\'s slug. But if there is no conflict, the new location will be returned in the `Location` header of the response.
+     * Since this endpoint can be used to both update and to create a repository, the request body depends on the intent.  #### Creation  See the POST documentation for the repository endpoint for an example of the request body.  #### Update  Note: Changing the `name` of the repository will cause the location to be changed. This is because the URL of the repo is derived from the name (a process called slugification). In such a scenario, it is possible for the request to fail if the newly created slug conflicts with an existing repository\'s slug. But if there is no conflict, the new location will be returned in the `Location` header of the response.  Note: Changing the `enforced_signed_commits` setting requires the workspace to be on a Premium plan. Cannot be disabled while the setting is enforced at the project or workspace level.
      * @summary Update a repository
      * @param {RepositoriesApiRepositoriesWorkspaceRepoSlugPutRequest} requestParameters Request parameters.
      * @param {*} [options] Override http request option.
@@ -35735,7 +35712,7 @@ export class RepositoriesApi extends BaseAPI implements RepositoriesApiInterface
     }
 
     /**
-     * Creates a new repository.  Note: In order to set the project for the newly created repository, pass in either the project key or the project UUID as part of the request body as shown in the examples below:  ``` $ curl -X POST -H \"Content-Type: application/json\" -d \'{     \"scm\": \"git\",     \"project\": {         \"key\": \"MARS\"     } }\' https://api.bitbucket.org/2.0/repositories/teamsinspace/hablanding ```  or  ``` $ curl -X POST -H \"Content-Type: application/json\" -d \'{     \"scm\": \"git\",     \"project\": {         \"key\": \"{ba516952-992a-4c2d-acbd-17d502922f96}\"     } }\' https://api.bitbucket.org/2.0/repositories/teamsinspace/hablanding ```  The project must be assigned for all repositories. If the project is not provided, the repository is automatically assigned to the oldest project in the workspace.  Note: In the examples above, the workspace ID `teamsinspace`, and/or the repository name `hablanding` can be replaced by UUIDs.
+     * Creates a new repository.  Note: In order to set the project for the newly created repository, pass in either the project key or the project UUID as part of the request body as shown in the examples below:  ``` $ curl -X POST -H \"Content-Type: application/json\" -d \'{     \"scm\": \"git\",     \"project\": {         \"key\": \"MARS\"     } }\' https://api.bitbucket.org/2.0/repositories/teamsinspace/hablanding ```  or  ``` $ curl -X POST -H \"Content-Type: application/json\" -d \'{     \"scm\": \"git\",     \"project\": {         \"key\": \"{ba516952-992a-4c2d-acbd-17d502922f96}\"     } }\' https://api.bitbucket.org/2.0/repositories/teamsinspace/hablanding ```  The project must be assigned for all repositories. If the project is not provided, the repository is automatically assigned to the oldest project in the workspace.  Note: In order to require signed commits for the newly created repository, pass in `enforced_signed_commits` as part of the request body as shown in the example below. This requires the workspace to be on a Premium plan. Cannot be disabled while the setting is enforced at the project or workspace level.  ``` $ curl -X POST -H \"Content-Type: application/json\" -d \'{     \"enforced_signed_commits\": true }\' https://api.bitbucket.org/2.0/repositories/teamsinspace/hablanding ```  Note: In the examples above, the workspace ID `teamsinspace`, and/or the repository name `hablanding` can be replaced by UUIDs.
      * @summary Create a repository
      * @param {RepositoriesApiRepositoriesWorkspaceRepoSlugPostRequest} requestParameters Request parameters.
      * @param {*} [options] Override http request option.
@@ -35746,7 +35723,7 @@ export class RepositoriesApi extends BaseAPI implements RepositoriesApiInterface
     }
 
     /**
-     * Since this endpoint can be used to both update and to create a repository, the request body depends on the intent.  #### Creation  See the POST documentation for the repository endpoint for an example of the request body.  #### Update  Note: Changing the `name` of the repository will cause the location to be changed. This is because the URL of the repo is derived from the name (a process called slugification). In such a scenario, it is possible for the request to fail if the newly created slug conflicts with an existing repository\'s slug. But if there is no conflict, the new location will be returned in the `Location` header of the response.
+     * Since this endpoint can be used to both update and to create a repository, the request body depends on the intent.  #### Creation  See the POST documentation for the repository endpoint for an example of the request body.  #### Update  Note: Changing the `name` of the repository will cause the location to be changed. This is because the URL of the repo is derived from the name (a process called slugification). In such a scenario, it is possible for the request to fail if the newly created slug conflicts with an existing repository\'s slug. But if there is no conflict, the new location will be returned in the `Location` header of the response.  Note: Changing the `enforced_signed_commits` setting requires the workspace to be on a Premium plan. Cannot be disabled while the setting is enforced at the project or workspace level.
      * @summary Update a repository
      * @param {RepositoriesApiRepositoriesWorkspaceRepoSlugPutRequest} requestParameters Request parameters.
      * @param {*} [options] Override http request option.
@@ -36431,459 +36408,6 @@ export class SSHApi extends BaseAPI implements SSHApiInterface {
      */
     public usersSelectedUserSshKeysPost(requestParameters: SSHApiUsersSelectedUserSshKeysPostRequest, options?: RawAxiosRequestConfig) {
         return SSHApiFp(this.configuration).usersSelectedUserSshKeysPost(requestParameters.selectedUser, requestParameters.expiresOn, requestParameters.body, options).then((request) => request(this.axios, this.basePath));
-    }
-}
-
-
-
-/**
- * SearchApi - axios parameter creator
- */
-export const SearchApiAxiosParamCreator = function (configuration?: Configuration) {
-    return {
-        /**
-         * This API will be deprecated on November 1, 2026.  Search for code in the repositories of the specified user.  Note that searches can match in the file\'s text (`content_matches`), the path (`path_matches`), or both.  You can use the same syntax for the search query as in the UI. E.g. to search for \"foo\" only within the repository \"demo\", use the query parameter `search_query=foo+repo:demo`.  Similar to other APIs, you can request more fields using a `fields` query parameter. E.g. to get some more information about the repository of matched files, use the query parameter `search_query=foo&fields=%2Bvalues.file.commit.repository` (the `%2B` is a URL-encoded `+`). 
-         * @summary Search for code in a user\'s repositories
-         * @param {string} selectedUser Either the UUID of the account surrounded by curly-braces, for example &#x60;{account UUID}&#x60;, OR an Atlassian Account ID.
-         * @param {string} searchQuery The search query
-         * @param {number} [page] Which page of the search results to retrieve
-         * @param {number} [pagelen] How many search results to retrieve per page
-         * @param {*} [options] Override http request option.
-         * @deprecated
-         * @throws {RequiredError}
-         */
-        searchAccount: async (selectedUser: string, searchQuery: string, page?: number, pagelen?: number, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
-            // verify required parameter 'selectedUser' is not null or undefined
-            assertParamExists('searchAccount', 'selectedUser', selectedUser)
-            // verify required parameter 'searchQuery' is not null or undefined
-            assertParamExists('searchAccount', 'searchQuery', searchQuery)
-            const localVarPath = `/users/{selected_user}/search/code`
-                .replace(`{${"selected_user"}}`, encodeURIComponent(String(selectedUser)));
-            // use dummy base URL string because the URL constructor only accepts absolute URLs.
-            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
-            let baseOptions;
-            if (configuration) {
-                baseOptions = configuration.baseOptions;
-            }
-
-            const localVarRequestOptions = { method: 'GET', ...baseOptions, ...options};
-            const localVarHeaderParameter = {} as any;
-            const localVarQueryParameter = {} as any;
-
-            // authentication api_key required
-            await setApiKeyToObject(localVarHeaderParameter, "Authorization", configuration)
-
-            // authentication oauth2 required
-            // oauth required
-            await setOAuthToObject(localVarHeaderParameter, "oauth2", ["repository"], configuration)
-
-            // authentication basic required
-            // http basic authentication required
-            setBasicAuthToObject(localVarRequestOptions, configuration)
-
-            if (searchQuery !== undefined) {
-                localVarQueryParameter['search_query'] = searchQuery;
-            }
-
-            if (page !== undefined) {
-                localVarQueryParameter['page'] = page;
-            }
-
-            if (pagelen !== undefined) {
-                localVarQueryParameter['pagelen'] = pagelen;
-            }
-
-            localVarHeaderParameter['Accept'] = 'application/json';
-
-            setSearchParams(localVarUrlObj, localVarQueryParameter);
-            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
-            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
-
-            return {
-                url: toPathString(localVarUrlObj),
-                options: localVarRequestOptions,
-            };
-        },
-        /**
-         * This API will be deprecated on November 1, 2026.  Search for code in the repositories of the specified team.  Note that searches can match in the file\'s text (`content_matches`), the path (`path_matches`), or both.  You can use the same syntax for the search query as in the UI. E.g. to search for \"foo\" only within the repository \"demo\", use the query parameter `search_query=foo+repo:demo`.  Similar to other APIs, you can request more fields using a `fields` query parameter. E.g. to get some more information about the repository of matched files, use the query parameter `search_query=foo&fields=%2Bvalues.file.commit.repository` (the `%2B` is a URL-encoded `+`).  Try `fields=%2Bvalues.*.*.*.*` to get an idea what\'s possible. 
-         * @summary Search for code in a team\'s repositories
-         * @param {string} username The account to search in; either the username or the UUID in curly braces
-         * @param {string} searchQuery The search query
-         * @param {number} [page] Which page of the search results to retrieve
-         * @param {number} [pagelen] How many search results to retrieve per page
-         * @param {*} [options] Override http request option.
-         * @deprecated
-         * @throws {RequiredError}
-         */
-        searchTeam: async (username: string, searchQuery: string, page?: number, pagelen?: number, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
-            // verify required parameter 'username' is not null or undefined
-            assertParamExists('searchTeam', 'username', username)
-            // verify required parameter 'searchQuery' is not null or undefined
-            assertParamExists('searchTeam', 'searchQuery', searchQuery)
-            const localVarPath = `/teams/{username}/search/code`
-                .replace(`{${"username"}}`, encodeURIComponent(String(username)));
-            // use dummy base URL string because the URL constructor only accepts absolute URLs.
-            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
-            let baseOptions;
-            if (configuration) {
-                baseOptions = configuration.baseOptions;
-            }
-
-            const localVarRequestOptions = { method: 'GET', ...baseOptions, ...options};
-            const localVarHeaderParameter = {} as any;
-            const localVarQueryParameter = {} as any;
-
-            // authentication api_key required
-            await setApiKeyToObject(localVarHeaderParameter, "Authorization", configuration)
-
-            // authentication oauth2 required
-            // oauth required
-            await setOAuthToObject(localVarHeaderParameter, "oauth2", ["repository"], configuration)
-
-            // authentication basic required
-            // http basic authentication required
-            setBasicAuthToObject(localVarRequestOptions, configuration)
-
-            if (searchQuery !== undefined) {
-                localVarQueryParameter['search_query'] = searchQuery;
-            }
-
-            if (page !== undefined) {
-                localVarQueryParameter['page'] = page;
-            }
-
-            if (pagelen !== undefined) {
-                localVarQueryParameter['pagelen'] = pagelen;
-            }
-
-            localVarHeaderParameter['Accept'] = 'application/json';
-
-            setSearchParams(localVarUrlObj, localVarQueryParameter);
-            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
-            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
-
-            return {
-                url: toPathString(localVarUrlObj),
-                options: localVarRequestOptions,
-            };
-        },
-        /**
-         * This API will be deprecated on November 1, 2026.  Search for code in the repositories of the specified workspace.  Note that searches can match in the file\'s text (`content_matches`), the path (`path_matches`), or both.  You can use the same syntax for the search query as in the UI. E.g. to search for \"foo\" only within the repository \"demo\", use the query parameter `search_query=foo+repo:demo`.  Similar to other APIs, you can request more fields using a `fields` query parameter. E.g. to get some more information about the repository of matched files, use the query parameter `search_query=foo&fields=%2Bvalues.file.commit.repository` (the `%2B` is a URL-encoded `+`).  Try `fields=%2Bvalues.*.*.*.*` to get an idea what\'s possible. 
-         * @summary Search for code in a workspace
-         * @param {string} workspace The workspace to search in; either the slug or the UUID in curly braces
-         * @param {string} searchQuery The search query
-         * @param {number} [page] Which page of the search results to retrieve
-         * @param {number} [pagelen] How many search results to retrieve per page
-         * @param {*} [options] Override http request option.
-         * @deprecated
-         * @throws {RequiredError}
-         */
-        searchWorkspace: async (workspace: string, searchQuery: string, page?: number, pagelen?: number, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
-            // verify required parameter 'workspace' is not null or undefined
-            assertParamExists('searchWorkspace', 'workspace', workspace)
-            // verify required parameter 'searchQuery' is not null or undefined
-            assertParamExists('searchWorkspace', 'searchQuery', searchQuery)
-            const localVarPath = `/workspaces/{workspace}/search/code`
-                .replace(`{${"workspace"}}`, encodeURIComponent(String(workspace)));
-            // use dummy base URL string because the URL constructor only accepts absolute URLs.
-            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
-            let baseOptions;
-            if (configuration) {
-                baseOptions = configuration.baseOptions;
-            }
-
-            const localVarRequestOptions = { method: 'GET', ...baseOptions, ...options};
-            const localVarHeaderParameter = {} as any;
-            const localVarQueryParameter = {} as any;
-
-            // authentication api_key required
-            await setApiKeyToObject(localVarHeaderParameter, "Authorization", configuration)
-
-            // authentication oauth2 required
-            // oauth required
-            await setOAuthToObject(localVarHeaderParameter, "oauth2", ["repository"], configuration)
-
-            // authentication basic required
-            // http basic authentication required
-            setBasicAuthToObject(localVarRequestOptions, configuration)
-
-            if (searchQuery !== undefined) {
-                localVarQueryParameter['search_query'] = searchQuery;
-            }
-
-            if (page !== undefined) {
-                localVarQueryParameter['page'] = page;
-            }
-
-            if (pagelen !== undefined) {
-                localVarQueryParameter['pagelen'] = pagelen;
-            }
-
-            localVarHeaderParameter['Accept'] = 'application/json';
-
-            setSearchParams(localVarUrlObj, localVarQueryParameter);
-            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
-            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
-
-            return {
-                url: toPathString(localVarUrlObj),
-                options: localVarRequestOptions,
-            };
-        },
-    }
-};
-
-/**
- * SearchApi - functional programming interface
- */
-export const SearchApiFp = function(configuration?: Configuration) {
-    const localVarAxiosParamCreator = SearchApiAxiosParamCreator(configuration)
-    return {
-        /**
-         * This API will be deprecated on November 1, 2026.  Search for code in the repositories of the specified user.  Note that searches can match in the file\'s text (`content_matches`), the path (`path_matches`), or both.  You can use the same syntax for the search query as in the UI. E.g. to search for \"foo\" only within the repository \"demo\", use the query parameter `search_query=foo+repo:demo`.  Similar to other APIs, you can request more fields using a `fields` query parameter. E.g. to get some more information about the repository of matched files, use the query parameter `search_query=foo&fields=%2Bvalues.file.commit.repository` (the `%2B` is a URL-encoded `+`). 
-         * @summary Search for code in a user\'s repositories
-         * @param {string} selectedUser Either the UUID of the account surrounded by curly-braces, for example &#x60;{account UUID}&#x60;, OR an Atlassian Account ID.
-         * @param {string} searchQuery The search query
-         * @param {number} [page] Which page of the search results to retrieve
-         * @param {number} [pagelen] How many search results to retrieve per page
-         * @param {*} [options] Override http request option.
-         * @deprecated
-         * @throws {RequiredError}
-         */
-        async searchAccount(selectedUser: string, searchQuery: string, page?: number, pagelen?: number, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<SearchResultPage>> {
-            const localVarAxiosArgs = await localVarAxiosParamCreator.searchAccount(selectedUser, searchQuery, page, pagelen, options);
-            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
-            const localVarOperationServerBasePath = operationServerMap['SearchApi.searchAccount']?.[localVarOperationServerIndex]?.url;
-            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
-        },
-        /**
-         * This API will be deprecated on November 1, 2026.  Search for code in the repositories of the specified team.  Note that searches can match in the file\'s text (`content_matches`), the path (`path_matches`), or both.  You can use the same syntax for the search query as in the UI. E.g. to search for \"foo\" only within the repository \"demo\", use the query parameter `search_query=foo+repo:demo`.  Similar to other APIs, you can request more fields using a `fields` query parameter. E.g. to get some more information about the repository of matched files, use the query parameter `search_query=foo&fields=%2Bvalues.file.commit.repository` (the `%2B` is a URL-encoded `+`).  Try `fields=%2Bvalues.*.*.*.*` to get an idea what\'s possible. 
-         * @summary Search for code in a team\'s repositories
-         * @param {string} username The account to search in; either the username or the UUID in curly braces
-         * @param {string} searchQuery The search query
-         * @param {number} [page] Which page of the search results to retrieve
-         * @param {number} [pagelen] How many search results to retrieve per page
-         * @param {*} [options] Override http request option.
-         * @deprecated
-         * @throws {RequiredError}
-         */
-        async searchTeam(username: string, searchQuery: string, page?: number, pagelen?: number, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<SearchResultPage>> {
-            const localVarAxiosArgs = await localVarAxiosParamCreator.searchTeam(username, searchQuery, page, pagelen, options);
-            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
-            const localVarOperationServerBasePath = operationServerMap['SearchApi.searchTeam']?.[localVarOperationServerIndex]?.url;
-            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
-        },
-        /**
-         * This API will be deprecated on November 1, 2026.  Search for code in the repositories of the specified workspace.  Note that searches can match in the file\'s text (`content_matches`), the path (`path_matches`), or both.  You can use the same syntax for the search query as in the UI. E.g. to search for \"foo\" only within the repository \"demo\", use the query parameter `search_query=foo+repo:demo`.  Similar to other APIs, you can request more fields using a `fields` query parameter. E.g. to get some more information about the repository of matched files, use the query parameter `search_query=foo&fields=%2Bvalues.file.commit.repository` (the `%2B` is a URL-encoded `+`).  Try `fields=%2Bvalues.*.*.*.*` to get an idea what\'s possible. 
-         * @summary Search for code in a workspace
-         * @param {string} workspace The workspace to search in; either the slug or the UUID in curly braces
-         * @param {string} searchQuery The search query
-         * @param {number} [page] Which page of the search results to retrieve
-         * @param {number} [pagelen] How many search results to retrieve per page
-         * @param {*} [options] Override http request option.
-         * @deprecated
-         * @throws {RequiredError}
-         */
-        async searchWorkspace(workspace: string, searchQuery: string, page?: number, pagelen?: number, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<SearchResultPage>> {
-            const localVarAxiosArgs = await localVarAxiosParamCreator.searchWorkspace(workspace, searchQuery, page, pagelen, options);
-            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
-            const localVarOperationServerBasePath = operationServerMap['SearchApi.searchWorkspace']?.[localVarOperationServerIndex]?.url;
-            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
-        },
-    }
-};
-
-/**
- * SearchApi - factory interface
- */
-export const SearchApiFactory = function (configuration?: Configuration, basePath?: string, axios?: AxiosInstance) {
-    const localVarFp = SearchApiFp(configuration)
-    return {
-        /**
-         * This API will be deprecated on November 1, 2026.  Search for code in the repositories of the specified user.  Note that searches can match in the file\'s text (`content_matches`), the path (`path_matches`), or both.  You can use the same syntax for the search query as in the UI. E.g. to search for \"foo\" only within the repository \"demo\", use the query parameter `search_query=foo+repo:demo`.  Similar to other APIs, you can request more fields using a `fields` query parameter. E.g. to get some more information about the repository of matched files, use the query parameter `search_query=foo&fields=%2Bvalues.file.commit.repository` (the `%2B` is a URL-encoded `+`). 
-         * @summary Search for code in a user\'s repositories
-         * @param {SearchApiSearchAccountRequest} requestParameters Request parameters.
-         * @param {*} [options] Override http request option.
-         * @deprecated
-         * @throws {RequiredError}
-         */
-        searchAccount(requestParameters: SearchApiSearchAccountRequest, options?: RawAxiosRequestConfig): AxiosPromise<SearchResultPage> {
-            return localVarFp.searchAccount(requestParameters.selectedUser, requestParameters.searchQuery, requestParameters.page, requestParameters.pagelen, options).then((request) => request(axios, basePath));
-        },
-        /**
-         * This API will be deprecated on November 1, 2026.  Search for code in the repositories of the specified team.  Note that searches can match in the file\'s text (`content_matches`), the path (`path_matches`), or both.  You can use the same syntax for the search query as in the UI. E.g. to search for \"foo\" only within the repository \"demo\", use the query parameter `search_query=foo+repo:demo`.  Similar to other APIs, you can request more fields using a `fields` query parameter. E.g. to get some more information about the repository of matched files, use the query parameter `search_query=foo&fields=%2Bvalues.file.commit.repository` (the `%2B` is a URL-encoded `+`).  Try `fields=%2Bvalues.*.*.*.*` to get an idea what\'s possible. 
-         * @summary Search for code in a team\'s repositories
-         * @param {SearchApiSearchTeamRequest} requestParameters Request parameters.
-         * @param {*} [options] Override http request option.
-         * @deprecated
-         * @throws {RequiredError}
-         */
-        searchTeam(requestParameters: SearchApiSearchTeamRequest, options?: RawAxiosRequestConfig): AxiosPromise<SearchResultPage> {
-            return localVarFp.searchTeam(requestParameters.username, requestParameters.searchQuery, requestParameters.page, requestParameters.pagelen, options).then((request) => request(axios, basePath));
-        },
-        /**
-         * This API will be deprecated on November 1, 2026.  Search for code in the repositories of the specified workspace.  Note that searches can match in the file\'s text (`content_matches`), the path (`path_matches`), or both.  You can use the same syntax for the search query as in the UI. E.g. to search for \"foo\" only within the repository \"demo\", use the query parameter `search_query=foo+repo:demo`.  Similar to other APIs, you can request more fields using a `fields` query parameter. E.g. to get some more information about the repository of matched files, use the query parameter `search_query=foo&fields=%2Bvalues.file.commit.repository` (the `%2B` is a URL-encoded `+`).  Try `fields=%2Bvalues.*.*.*.*` to get an idea what\'s possible. 
-         * @summary Search for code in a workspace
-         * @param {SearchApiSearchWorkspaceRequest} requestParameters Request parameters.
-         * @param {*} [options] Override http request option.
-         * @deprecated
-         * @throws {RequiredError}
-         */
-        searchWorkspace(requestParameters: SearchApiSearchWorkspaceRequest, options?: RawAxiosRequestConfig): AxiosPromise<SearchResultPage> {
-            return localVarFp.searchWorkspace(requestParameters.workspace, requestParameters.searchQuery, requestParameters.page, requestParameters.pagelen, options).then((request) => request(axios, basePath));
-        },
-    };
-};
-
-/**
- * SearchApi - interface
- */
-export interface SearchApiInterface {
-    /**
-     * This API will be deprecated on November 1, 2026.  Search for code in the repositories of the specified user.  Note that searches can match in the file\'s text (`content_matches`), the path (`path_matches`), or both.  You can use the same syntax for the search query as in the UI. E.g. to search for \"foo\" only within the repository \"demo\", use the query parameter `search_query=foo+repo:demo`.  Similar to other APIs, you can request more fields using a `fields` query parameter. E.g. to get some more information about the repository of matched files, use the query parameter `search_query=foo&fields=%2Bvalues.file.commit.repository` (the `%2B` is a URL-encoded `+`). 
-     * @summary Search for code in a user\'s repositories
-     * @param {SearchApiSearchAccountRequest} requestParameters Request parameters.
-     * @param {*} [options] Override http request option.
-     * @deprecated
-     * @throws {RequiredError}
-     */
-    searchAccount(requestParameters: SearchApiSearchAccountRequest, options?: RawAxiosRequestConfig): AxiosPromise<SearchResultPage>;
-
-    /**
-     * This API will be deprecated on November 1, 2026.  Search for code in the repositories of the specified team.  Note that searches can match in the file\'s text (`content_matches`), the path (`path_matches`), or both.  You can use the same syntax for the search query as in the UI. E.g. to search for \"foo\" only within the repository \"demo\", use the query parameter `search_query=foo+repo:demo`.  Similar to other APIs, you can request more fields using a `fields` query parameter. E.g. to get some more information about the repository of matched files, use the query parameter `search_query=foo&fields=%2Bvalues.file.commit.repository` (the `%2B` is a URL-encoded `+`).  Try `fields=%2Bvalues.*.*.*.*` to get an idea what\'s possible. 
-     * @summary Search for code in a team\'s repositories
-     * @param {SearchApiSearchTeamRequest} requestParameters Request parameters.
-     * @param {*} [options] Override http request option.
-     * @deprecated
-     * @throws {RequiredError}
-     */
-    searchTeam(requestParameters: SearchApiSearchTeamRequest, options?: RawAxiosRequestConfig): AxiosPromise<SearchResultPage>;
-
-    /**
-     * This API will be deprecated on November 1, 2026.  Search for code in the repositories of the specified workspace.  Note that searches can match in the file\'s text (`content_matches`), the path (`path_matches`), or both.  You can use the same syntax for the search query as in the UI. E.g. to search for \"foo\" only within the repository \"demo\", use the query parameter `search_query=foo+repo:demo`.  Similar to other APIs, you can request more fields using a `fields` query parameter. E.g. to get some more information about the repository of matched files, use the query parameter `search_query=foo&fields=%2Bvalues.file.commit.repository` (the `%2B` is a URL-encoded `+`).  Try `fields=%2Bvalues.*.*.*.*` to get an idea what\'s possible. 
-     * @summary Search for code in a workspace
-     * @param {SearchApiSearchWorkspaceRequest} requestParameters Request parameters.
-     * @param {*} [options] Override http request option.
-     * @deprecated
-     * @throws {RequiredError}
-     */
-    searchWorkspace(requestParameters: SearchApiSearchWorkspaceRequest, options?: RawAxiosRequestConfig): AxiosPromise<SearchResultPage>;
-
-}
-
-/**
- * Request parameters for searchAccount operation in SearchApi.
- */
-export interface SearchApiSearchAccountRequest {
-    /**
-     * Either the UUID of the account surrounded by curly-braces, for example &#x60;{account UUID}&#x60;, OR an Atlassian Account ID.
-     */
-    readonly selectedUser: string
-
-    /**
-     * The search query
-     */
-    readonly searchQuery: string
-
-    /**
-     * Which page of the search results to retrieve
-     */
-    readonly page?: number
-
-    /**
-     * How many search results to retrieve per page
-     */
-    readonly pagelen?: number
-}
-
-/**
- * Request parameters for searchTeam operation in SearchApi.
- */
-export interface SearchApiSearchTeamRequest {
-    /**
-     * The account to search in; either the username or the UUID in curly braces
-     */
-    readonly username: string
-
-    /**
-     * The search query
-     */
-    readonly searchQuery: string
-
-    /**
-     * Which page of the search results to retrieve
-     */
-    readonly page?: number
-
-    /**
-     * How many search results to retrieve per page
-     */
-    readonly pagelen?: number
-}
-
-/**
- * Request parameters for searchWorkspace operation in SearchApi.
- */
-export interface SearchApiSearchWorkspaceRequest {
-    /**
-     * The workspace to search in; either the slug or the UUID in curly braces
-     */
-    readonly workspace: string
-
-    /**
-     * The search query
-     */
-    readonly searchQuery: string
-
-    /**
-     * Which page of the search results to retrieve
-     */
-    readonly page?: number
-
-    /**
-     * How many search results to retrieve per page
-     */
-    readonly pagelen?: number
-}
-
-/**
- * SearchApi - object-oriented interface
- */
-export class SearchApi extends BaseAPI implements SearchApiInterface {
-    /**
-     * This API will be deprecated on November 1, 2026.  Search for code in the repositories of the specified user.  Note that searches can match in the file\'s text (`content_matches`), the path (`path_matches`), or both.  You can use the same syntax for the search query as in the UI. E.g. to search for \"foo\" only within the repository \"demo\", use the query parameter `search_query=foo+repo:demo`.  Similar to other APIs, you can request more fields using a `fields` query parameter. E.g. to get some more information about the repository of matched files, use the query parameter `search_query=foo&fields=%2Bvalues.file.commit.repository` (the `%2B` is a URL-encoded `+`). 
-     * @summary Search for code in a user\'s repositories
-     * @param {SearchApiSearchAccountRequest} requestParameters Request parameters.
-     * @param {*} [options] Override http request option.
-     * @deprecated
-     * @throws {RequiredError}
-     */
-    public searchAccount(requestParameters: SearchApiSearchAccountRequest, options?: RawAxiosRequestConfig) {
-        return SearchApiFp(this.configuration).searchAccount(requestParameters.selectedUser, requestParameters.searchQuery, requestParameters.page, requestParameters.pagelen, options).then((request) => request(this.axios, this.basePath));
-    }
-
-    /**
-     * This API will be deprecated on November 1, 2026.  Search for code in the repositories of the specified team.  Note that searches can match in the file\'s text (`content_matches`), the path (`path_matches`), or both.  You can use the same syntax for the search query as in the UI. E.g. to search for \"foo\" only within the repository \"demo\", use the query parameter `search_query=foo+repo:demo`.  Similar to other APIs, you can request more fields using a `fields` query parameter. E.g. to get some more information about the repository of matched files, use the query parameter `search_query=foo&fields=%2Bvalues.file.commit.repository` (the `%2B` is a URL-encoded `+`).  Try `fields=%2Bvalues.*.*.*.*` to get an idea what\'s possible. 
-     * @summary Search for code in a team\'s repositories
-     * @param {SearchApiSearchTeamRequest} requestParameters Request parameters.
-     * @param {*} [options] Override http request option.
-     * @deprecated
-     * @throws {RequiredError}
-     */
-    public searchTeam(requestParameters: SearchApiSearchTeamRequest, options?: RawAxiosRequestConfig) {
-        return SearchApiFp(this.configuration).searchTeam(requestParameters.username, requestParameters.searchQuery, requestParameters.page, requestParameters.pagelen, options).then((request) => request(this.axios, this.basePath));
-    }
-
-    /**
-     * This API will be deprecated on November 1, 2026.  Search for code in the repositories of the specified workspace.  Note that searches can match in the file\'s text (`content_matches`), the path (`path_matches`), or both.  You can use the same syntax for the search query as in the UI. E.g. to search for \"foo\" only within the repository \"demo\", use the query parameter `search_query=foo+repo:demo`.  Similar to other APIs, you can request more fields using a `fields` query parameter. E.g. to get some more information about the repository of matched files, use the query parameter `search_query=foo&fields=%2Bvalues.file.commit.repository` (the `%2B` is a URL-encoded `+`).  Try `fields=%2Bvalues.*.*.*.*` to get an idea what\'s possible. 
-     * @summary Search for code in a workspace
-     * @param {SearchApiSearchWorkspaceRequest} requestParameters Request parameters.
-     * @param {*} [options] Override http request option.
-     * @deprecated
-     * @throws {RequiredError}
-     */
-    public searchWorkspace(requestParameters: SearchApiSearchWorkspaceRequest, options?: RawAxiosRequestConfig) {
-        return SearchApiFp(this.configuration).searchWorkspace(requestParameters.workspace, requestParameters.searchQuery, requestParameters.page, requestParameters.pagelen, options).then((request) => request(this.axios, this.basePath));
     }
 }
 

@@ -280,11 +280,27 @@ export function buildApiFor<T>(
   output: Parameters<typeof createApiClient>[1],
   ApiClass: GeneratedApiClass<T>
 ): T {
+  return new ApiClass(
+    undefined,
+    undefined,
+    buildAxiosFor(serverUrl, credentialStore, output)
+  );
+}
+
+/**
+ * The real shared axios instance (`createApiClient`) pointed at the fixture
+ * server, for commands that take `SharedApiAxios` instead of a generated
+ * client. See `buildApiFor` for the `BB_API_BASE_URL` swap.
+ */
+export function buildAxiosFor(
+  serverUrl: string,
+  credentialStore: Parameters<typeof createApiClient>[0],
+  output: Parameters<typeof createApiClient>[1]
+): AxiosInstance {
   const previous = process.env.BB_API_BASE_URL;
   process.env.BB_API_BASE_URL = serverUrl;
   try {
-    const axiosInstance = createApiClient(credentialStore, output);
-    return new ApiClass(undefined, undefined, axiosInstance);
+    return createApiClient(credentialStore, output);
   } finally {
     if (previous === undefined) {
       delete process.env.BB_API_BASE_URL;
@@ -299,6 +315,8 @@ export interface CommandHarness {
   output: IOutputService & { logs: string[] };
   /** A real generated API class wired to `server` with test credentials. */
   api<T>(ApiClass: GeneratedApiClass<T>): T;
+  /** The real shared axios instance wired to `server` with test credentials. */
+  axios(): AxiosInstance;
 }
 
 /**
@@ -321,5 +339,6 @@ export async function startCommandHarness(
     output,
     api: (ApiClass) =>
       buildApiFor(server.url, credentialStore, output, ApiClass),
+    axios: () => buildAxiosFor(server.url, credentialStore, output),
   };
 }
