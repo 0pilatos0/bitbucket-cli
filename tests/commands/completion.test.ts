@@ -100,6 +100,19 @@ describe('Completion Commands', () => {
   });
 
   describe('UninstallCompletionCommand', () => {
+    it('reports the uninstall as JSON with --json', async () => {
+      const command = new UninstallCompletionCommand(output, mockUninstall);
+
+      await command.execute(undefined, { globalOptions: { json: true } });
+
+      expect(output.logs).toEqual([
+        `json:${JSON.stringify({
+          success: true,
+          shellCompletion: { command: 'bb', installed: false },
+        })}`,
+      ]);
+    });
+
     it('should have correct name', () => {
       const command = new UninstallCompletionCommand(output, mockUninstall);
 
