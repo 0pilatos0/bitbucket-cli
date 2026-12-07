@@ -38,7 +38,6 @@ import {
   ProjectsApi,
   SourceApi,
   DownloadsApi,
-  SearchApi,
   WebhooksApi,
   BranchRestrictionsApi,
   SSHApi,
@@ -270,7 +269,8 @@ export function bootstrap(options: BootstrapOptions = {}): Container {
   ]);
 
   // One shared axios instance backs every API surface: the generated clients,
-  // the snippet raw-file helper, and the `bb api` passthrough. Auth, retry/
+  // the snippet raw-file helper, `bb search code`, and the `bb api`
+  // passthrough. Auth, retry/
   // backoff, OAuth refresh, and timeout behavior are configured once and stay
   // uniform across all of them. Sharing is safe because per-request interceptor
   // state (__retryCount / __tokenRefreshed) lives on each request's config
@@ -305,7 +305,6 @@ export function bootstrap(options: BootstrapOptions = {}): Container {
   registerApiClient(container, ServiceTokens.ProjectsApi, ProjectsApi);
   registerApiClient(container, ServiceTokens.SourceApi, SourceApi);
   registerApiClient(container, ServiceTokens.DownloadsApi, DownloadsApi);
-  registerApiClient(container, ServiceTokens.SearchApi, SearchApi);
   registerApiClient(container, ServiceTokens.WebhooksApi, WebhooksApi);
   registerApiClient(
     container,
@@ -1001,7 +1000,7 @@ export function bootstrap(options: BootstrapOptions = {}): Container {
     ServiceTokens.SearchCodeCommand,
     SearchCodeCommand,
     [
-      ServiceTokens.SearchApi,
+      ServiceTokens.SharedApiAxios,
       ServiceTokens.ContextService,
       ServiceTokens.OutputService,
     ]

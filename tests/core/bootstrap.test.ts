@@ -178,7 +178,6 @@ describe('bootstrap()', () => {
       ServiceTokens.ProjectsApi,
       ServiceTokens.SourceApi,
       ServiceTokens.DownloadsApi,
-      ServiceTokens.SearchApi,
       ServiceTokens.WebhooksApi,
       ServiceTokens.BranchRestrictionsApi,
       ServiceTokens.SSHApi,

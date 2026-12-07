@@ -344,7 +344,7 @@
       },
       "post": {
         "tags": ["Repositories"],
-        "description": "Creates a new repository.\n\nNote: In order to set the project for the newly created repository,\npass in either the project key or the project UUID as part of the\nrequest body as shown in the examples below:\n\n```\n$ curl -X POST -H \"Content-Type: application/json\" -d '{\n    \"scm\": \"git\",\n    \"project\": {\n        \"key\": \"MARS\"\n    }\n}' https://api.bitbucket.org/2.0/repositories/teamsinspace/hablanding\n```\n\nor\n\n```\n$ curl -X POST -H \"Content-Type: application/json\" -d '{\n    \"scm\": \"git\",\n    \"project\": {\n        \"key\": \"{ba516952-992a-4c2d-acbd-17d502922f96}\"\n    }\n}' https://api.bitbucket.org/2.0/repositories/teamsinspace/hablanding\n```\n\nThe project must be assigned for all repositories. If the project is not provided,\nthe repository is automatically assigned to the oldest project in the workspace.\n\nNote: In the examples above, the workspace ID `teamsinspace`,\nand/or the repository name `hablanding` can be replaced by UUIDs.",
+        "description": "Creates a new repository.\n\nNote: In order to set the project for the newly created repository,\npass in either the project key or the project UUID as part of the\nrequest body as shown in the examples below:\n\n```\n$ curl -X POST -H \"Content-Type: application/json\" -d '{\n    \"scm\": \"git\",\n    \"project\": {\n        \"key\": \"MARS\"\n    }\n}' https://api.bitbucket.org/2.0/repositories/teamsinspace/hablanding\n```\n\nor\n\n```\n$ curl -X POST -H \"Content-Type: application/json\" -d '{\n    \"scm\": \"git\",\n    \"project\": {\n        \"key\": \"{ba516952-992a-4c2d-acbd-17d502922f96}\"\n    }\n}' https://api.bitbucket.org/2.0/repositories/teamsinspace/hablanding\n```\n\nThe project must be assigned for all repositories. If the project is not provided,\nthe repository is automatically assigned to the oldest project in the workspace.\n\nNote: In order to require signed commits for the newly created repository,\npass in `enforced_signed_commits` as part of the request body as shown in\nthe example below. This requires the workspace to be on a Premium plan.\nCannot be disabled while the setting is enforced at the project or\nworkspace level.\n\n```\n$ curl -X POST -H \"Content-Type: application/json\" -d '{\n    \"enforced_signed_commits\": true\n}' https://api.bitbucket.org/2.0/repositories/teamsinspace/hablanding\n```\n\nNote: In the examples above, the workspace ID `teamsinspace`,\nand/or the repository name `hablanding` can be replaced by UUIDs.",
         "summary": "Create a repository",
         "responses": {
           "200": {
@@ -352,7 +352,7 @@
             "schema": { "$ref": "#/definitions/repository" }
           },
           "400": {
-            "description": "If the input document was invalid, or if the caller lacks the privilege to create repositories under the targeted account.",
+            "description": "If the input document was invalid, if the caller lacks the privilege to create repositories under the targeted account, or if `enforced_signed_commits` cannot be changed.",
             "schema": { "$ref": "#/definitions/error" }
           },
           "401": {
@@ -386,7 +386,7 @@
       },
       "put": {
         "tags": ["Repositories"],
-        "description": "Since this endpoint can be used to both update and to create a\nrepository, the request body depends on the intent.\n\n#### Creation\n\nSee the POST documentation for the repository endpoint for an example\nof the request body.\n\n#### Update\n\nNote: Changing the `name` of the repository will cause the location to\nbe changed. This is because the URL of the repo is derived from the\nname (a process called slugification). In such a scenario, it is\npossible for the request to fail if the newly created slug conflicts\nwith an existing repository's slug. But if there is no conflict,\nthe new location will be returned in the `Location` header of the\nresponse.",
+        "description": "Since this endpoint can be used to both update and to create a\nrepository, the request body depends on the intent.\n\n#### Creation\n\nSee the POST documentation for the repository endpoint for an example\nof the request body.\n\n#### Update\n\nNote: Changing the `name` of the repository will cause the location to\nbe changed. This is because the URL of the repo is derived from the\nname (a process called slugification). In such a scenario, it is\npossible for the request to fail if the newly created slug conflicts\nwith an existing repository's slug. But if there is no conflict,\nthe new location will be returned in the `Location` header of the\nresponse.\n\nNote: Changing the `enforced_signed_commits` setting requires the workspace\nto be on a Premium plan. Cannot be disabled while the setting is enforced\nat the project or workspace level.",
         "summary": "Update a repository",
         "responses": {
           "200": {
@@ -410,7 +410,7 @@
             }
           },
           "400": {
-            "description": "If the input document was invalid, or if the caller lacks the privilege to create repositories under the targeted account.",
+            "description": "If the input document was invalid, if the caller lacks the privilege to create repositories under the targeted account, or if `enforced_signed_commits` cannot be changed.",
             "schema": { "$ref": "#/definitions/error" }
           },
           "401": {
@@ -12669,129 +12669,6 @@
         ]
       }
     },
-    "/teams/{username}/search/code": {
-      "get": {
-        "tags": ["Search"],
-        "deprecated": true,
-        "summary": "Search for code in a team's repositories",
-        "description": "This API will be deprecated on November 1, 2026.\n\nSearch for code in the repositories of the specified team.\n\nNote that searches can match in the file's text (`content_matches`),\nthe path (`path_matches`), or both.\n\nYou can use the same syntax for the search query as in the UI.\nE.g. to search for \"foo\" only within the repository \"demo\",\nuse the query parameter `search_query=foo+repo:demo`.\n\nSimilar to other APIs, you can request more fields using a\n`fields` query parameter. E.g. to get some more information about\nthe repository of matched files, use the query parameter\n`search_query=foo&fields=%2Bvalues.file.commit.repository`\n(the `%2B` is a URL-encoded `+`).\n\nTry `fields=%2Bvalues.*.*.*.*` to get an idea what's possible.\n",
-        "operationId": "searchTeam",
-        "produces": ["application/json"],
-        "parameters": [
-          {
-            "name": "username",
-            "in": "path",
-            "description": "The account to search in; either the username or the UUID in curly braces",
-            "required": true,
-            "type": "string"
-          },
-          {
-            "name": "search_query",
-            "in": "query",
-            "description": "The search query",
-            "required": true,
-            "type": "string"
-          },
-          {
-            "name": "page",
-            "in": "query",
-            "description": "Which page of the search results to retrieve",
-            "required": false,
-            "type": "integer",
-            "default": 1,
-            "format": "int32"
-          },
-          {
-            "name": "pagelen",
-            "in": "query",
-            "description": "How many search results to retrieve per page",
-            "required": false,
-            "type": "integer",
-            "default": 10,
-            "format": "int32"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful search",
-            "schema": { "$ref": "#/definitions/search_result_page" },
-            "examples": {
-              "application/json": {
-                "size": 1,
-                "page": 1,
-                "pagelen": 10,
-                "query_substituted": false,
-                "values": [
-                  {
-                    "type": "code_search_result",
-                    "content_match_count": 2,
-                    "content_matches": [
-                      {
-                        "lines": [
-                          { "line": 2, "segments": [] },
-                          {
-                            "line": 3,
-                            "segments": [
-                              { "text": "def " },
-                              { "text": "foo", "match": true },
-                              { "text": "():" }
-                            ]
-                          },
-                          {
-                            "line": 4,
-                            "segments": [{ "text": "    print(\"snek\")" }]
-                          },
-                          { "line": 5, "segments": [] }
-                        ]
-                      }
-                    ],
-                    "path_matches": [
-                      { "text": "src/" },
-                      { "text": "foo", "match": true },
-                      { "text": ".py" }
-                    ],
-                    "file": {
-                      "path": "src/foo.py",
-                      "type": "commit_file",
-                      "links": {
-                        "self": {
-                          "href": "https://api.bitbucket.org/2.0/repositories/my-workspace/demo/src/ad6964b5fe2880dbd9ddcad1c89000f1dbcbc24b/src/foo.py"
-                        }
-                      }
-                    }
-                  }
-                ]
-              }
-            }
-          },
-          "400": {
-            "description": "If the search request was invalid due to one of the\nfollowing reasons:\n\n* the specified type of target account doesn''t match the actual\naccount type;\n\n* malformed pagination properties;\n\n* missing or malformed search query, in the latter case an error\nkey will be returned in `error.data.key` property.\n",
-            "schema": { "$ref": "#/definitions/error" }
-          },
-          "404": {
-            "description": "Search is not enabled for the requested team, navigate to [https://bitbucket.org/search](https://bitbucket.org/search) to turn it on",
-            "schema": { "$ref": "#/definitions/error" }
-          },
-          "429": {
-            "description": "Too many requests, try again later",
-            "schema": { "$ref": "#/definitions/error" }
-          }
-        },
-        "security": [
-          { "oauth2": ["repository"] },
-          { "basic": [] },
-          { "api_key": [] }
-        ],
-        "x-atlassian-oauth2-scopes": [
-          {
-            "state": "Current",
-            "scheme": "oauth2",
-            "scopes": ["read:repository:bitbucket"]
-          }
-        ],
-        "x-atlassian-auth-types": ["api-token"]
-      }
-    },
     "/user": {
       "get": {
         "tags": ["Users"],
@@ -13729,129 +13606,6 @@
           }
         ],
         "x-atlassian-auth-types": ["forge-oauth2", "api-token"]
-      }
-    },
-    "/users/{selected_user}/search/code": {
-      "get": {
-        "tags": ["Search"],
-        "deprecated": true,
-        "summary": "Search for code in a user's repositories",
-        "description": "This API will be deprecated on November 1, 2026.\n\nSearch for code in the repositories of the specified user.\n\nNote that searches can match in the file's text (`content_matches`),\nthe path (`path_matches`), or both.\n\nYou can use the same syntax for the search query as in the UI.\nE.g. to search for \"foo\" only within the repository \"demo\",\nuse the query parameter `search_query=foo+repo:demo`.\n\nSimilar to other APIs, you can request more fields using a\n`fields` query parameter. E.g. to get some more information about\nthe repository of matched files, use the query parameter\n`search_query=foo&fields=%2Bvalues.file.commit.repository`\n(the `%2B` is a URL-encoded `+`).\n",
-        "operationId": "searchAccount",
-        "produces": ["application/json"],
-        "parameters": [
-          {
-            "name": "selected_user",
-            "in": "path",
-            "description": "Either the UUID of the account surrounded by curly-braces, for example `{account UUID}`, OR an Atlassian Account ID.",
-            "required": true,
-            "type": "string"
-          },
-          {
-            "name": "search_query",
-            "in": "query",
-            "description": "The search query",
-            "required": true,
-            "type": "string"
-          },
-          {
-            "name": "page",
-            "in": "query",
-            "description": "Which page of the search results to retrieve",
-            "required": false,
-            "type": "integer",
-            "default": 1,
-            "format": "int32"
-          },
-          {
-            "name": "pagelen",
-            "in": "query",
-            "description": "How many search results to retrieve per page",
-            "required": false,
-            "type": "integer",
-            "default": 10,
-            "format": "int32"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful search",
-            "schema": { "$ref": "#/definitions/search_result_page" },
-            "examples": {
-              "application/json": {
-                "size": 1,
-                "page": 1,
-                "pagelen": 10,
-                "query_substituted": false,
-                "values": [
-                  {
-                    "type": "code_search_result",
-                    "content_match_count": 2,
-                    "content_matches": [
-                      {
-                        "lines": [
-                          { "line": 2, "segments": [] },
-                          {
-                            "line": 3,
-                            "segments": [
-                              { "text": "def " },
-                              { "text": "foo", "match": true },
-                              { "text": "():" }
-                            ]
-                          },
-                          {
-                            "line": 4,
-                            "segments": [{ "text": "    print(\"snek\")" }]
-                          },
-                          { "line": 5, "segments": [] }
-                        ]
-                      }
-                    ],
-                    "path_matches": [
-                      { "text": "src/" },
-                      { "text": "foo", "match": true },
-                      { "text": ".py" }
-                    ],
-                    "file": {
-                      "path": "src/foo.py",
-                      "type": "commit_file",
-                      "links": {
-                        "self": {
-                          "href": "https://api.bitbucket.org/2.0/repositories/my-workspace/demo/src/ad6964b5fe2880dbd9ddcad1c89000f1dbcbc24b/src/foo.py"
-                        }
-                      }
-                    }
-                  }
-                ]
-              }
-            }
-          },
-          "400": {
-            "description": "If the search request was invalid due to one of the\nfollowing reasons:\n\n* the specified type of target account doesn''t match the actual\naccount type;\n\n* malformed pagination properties;\n\n* missing or malformed search query, in the latter case an error\nkey will be returned in `error.data.key` property.\n",
-            "schema": { "$ref": "#/definitions/error" }
-          },
-          "404": {
-            "description": "Search is not enabled for the requested user, navigate to [https://bitbucket.org/search](https://bitbucket.org/search) to turn it on",
-            "schema": { "$ref": "#/definitions/error" }
-          },
-          "429": {
-            "description": "Too many requests, try again later",
-            "schema": { "$ref": "#/definitions/error" }
-          }
-        },
-        "security": [
-          { "oauth2": ["repository"] },
-          { "basic": [] },
-          { "api_key": [] }
-        ],
-        "x-atlassian-oauth2-scopes": [
-          {
-            "state": "Current",
-            "scheme": "oauth2",
-            "scopes": ["read:repository:bitbucket"]
-          }
-        ],
-        "x-atlassian-auth-types": ["api-token"]
       }
     },
     "/users/{selected_user}/ssh-keys": {
@@ -15489,7 +15243,7 @@
       },
       "post": {
         "tags": ["Projects"],
-        "description": "Creates a new project.\n\nNote that the avatar has to be embedded as either a data-url\nor a URL to an external image as shown in the examples below:\n\n```\n$ body=$(cat << EOF\n{\n    \"name\": \"Mars Project\",\n    \"key\": \"MARS\",\n    \"description\": \"Software for colonizing mars.\",\n    \"links\": {\n        \"avatar\": {\n            \"href\": \"data:image/gif;base64,R0lGODlhEAAQAMQAAORHHOVSKudfOulrSOp3WOyDZu6QdvCchPGolfO0o/...\"\n        }\n    },\n    \"is_private\": false\n}\nEOF\n)\n$ curl -H \"Content-Type: application/json\" \\\n       -X POST \\\n       -d \"$body\" \\\n       https://api.bitbucket.org/2.0/workspaces/teams-in-space/projects/ | jq .\n{\n  // Serialized project document\n}\n```\n\nor even:\n\n```\n$ body=$(cat << EOF\n{\n    \"name\": \"Mars Project\",\n    \"key\": \"MARS\",\n    \"description\": \"Software for colonizing mars.\",\n    \"links\": {\n        \"avatar\": {\n            \"href\": \"http://i.imgur.com/72tRx4w.gif\"\n        }\n    },\n    \"is_private\": false\n}\nEOF\n)\n$ curl -H \"Content-Type: application/json\" \\\n       -X POST \\\n       -d \"$body\" \\\n       https://api.bitbucket.org/2.0/workspaces/teams-in-space/projects/ | jq .\n{\n  // Serialized project document\n}\n```",
+        "description": "Creates a new project.\n\nNote: Setting `enforced_signed_commits` requires the workspace to be on a\nPremium plan. Cannot be disabled while the setting is enforced at the\nworkspace level.\n\nNote that the avatar has to be embedded as either a data-url\nor a URL to an external image as shown in the examples below:\n\n```\n$ body=$(cat << EOF\n{\n    \"name\": \"Mars Project\",\n    \"key\": \"MARS\",\n    \"description\": \"Software for colonizing mars.\",\n    \"links\": {\n        \"avatar\": {\n            \"href\": \"data:image/gif;base64,R0lGODlhEAAQAMQAAORHHOVSKudfOulrSOp3WOyDZu6QdvCchPGolfO0o/...\"\n        }\n    },\n    \"is_private\": false\n}\nEOF\n)\n$ curl -H \"Content-Type: application/json\" \\\n       -X POST \\\n       -d \"$body\" \\\n       https://api.bitbucket.org/2.0/workspaces/teams-in-space/projects/ | jq .\n{\n  // Serialized project document\n}\n```\n\nor even:\n\n```\n$ body=$(cat << EOF\n{\n    \"name\": \"Mars Project\",\n    \"key\": \"MARS\",\n    \"description\": \"Software for colonizing mars.\",\n    \"links\": {\n        \"avatar\": {\n            \"href\": \"http://i.imgur.com/72tRx4w.gif\"\n        }\n    },\n    \"is_private\": false\n}\nEOF\n)\n$ curl -H \"Content-Type: application/json\" \\\n       -X POST \\\n       -d \"$body\" \\\n       https://api.bitbucket.org/2.0/workspaces/teams-in-space/projects/ | jq .\n{\n  // Serialized project document\n}\n```",
         "summary": "Create a project in a workspace",
         "responses": {
           "201": {
@@ -15501,6 +15255,10 @@
                 "description": "The location of the newly created project"
               }
             }
+          },
+          "400": {
+            "description": "The request body is invalid, or `enforced_signed_commits` can't be set.",
+            "schema": { "$ref": "#/definitions/error" }
           },
           "403": {
             "description": "The user requesting to create a project does not have the necessary permissions.",
@@ -15613,7 +15371,7 @@
       },
       "put": {
         "tags": ["Projects"],
-        "description": "Since this endpoint can be used to both update and to create a\nproject, the request body depends on the intent.\n\n#### Creation\n\nSee the POST documentation for the project collection for an\nexample of the request body.\n\nNote: The `key` should not be specified in the body of request\n(since it is already present in the URL). The `name` is required,\neverything else is optional.\n\n#### Update\n\nSee the POST documentation for the project collection for an\nexample of the request body.\n\nNote: The key is not required in the body (since it is already in\nthe URL). The key may be specified in the body, if the intent is\nto change the key itself. In such a scenario, the location of the\nproject is changed and is returned in the `Location` header of the\nresponse.",
+        "description": "Since this endpoint can be used to both update and to create a\nproject, the request body depends on the intent.\n\n#### Creation\n\nSee the POST documentation for the project collection for an\nexample of the request body.\n\nNote: The `key` should not be specified in the body of request\n(since it is already present in the URL). The `name` is required,\neverything else is optional.\n\n#### Update\n\nSee the POST documentation for the project collection for an\nexample of the request body.\n\nNote: The key is not required in the body (since it is already in\nthe URL). The key may be specified in the body, if the intent is\nto change the key itself. In such a scenario, the location of the\nproject is changed and is returned in the `Location` header of the\nresponse.\n\nNote: Changing the `enforced_signed_commits` setting requires the workspace\nto be on a Premium plan. Cannot be disabled while the setting is enforced\nat the workspace level.",
         "summary": "Update a project for a workspace",
         "responses": {
           "200": {
@@ -15635,6 +15393,10 @@
                 "description": "The location of the newly created project"
               }
             }
+          },
+          "400": {
+            "description": "The request body is invalid, or `enforced_signed_commits` can't be changed.",
+            "schema": { "$ref": "#/definitions/error" }
           },
           "403": {
             "description": "The requesting user isn't authorized to update or create the project.",
@@ -17018,129 +16780,6 @@
           "type": "string"
         }
       ]
-    },
-    "/workspaces/{workspace}/search/code": {
-      "get": {
-        "tags": ["Search"],
-        "deprecated": true,
-        "summary": "Search for code in a workspace",
-        "description": "This API will be deprecated on November 1, 2026.\n\nSearch for code in the repositories of the specified workspace.\n\nNote that searches can match in the file's text (`content_matches`),\nthe path (`path_matches`), or both.\n\nYou can use the same syntax for the search query as in the UI.\nE.g. to search for \"foo\" only within the repository \"demo\",\nuse the query parameter `search_query=foo+repo:demo`.\n\nSimilar to other APIs, you can request more fields using a\n`fields` query parameter. E.g. to get some more information about\nthe repository of matched files, use the query parameter\n`search_query=foo&fields=%2Bvalues.file.commit.repository`\n(the `%2B` is a URL-encoded `+`).\n\nTry `fields=%2Bvalues.*.*.*.*` to get an idea what's possible.\n",
-        "operationId": "searchWorkspace",
-        "produces": ["application/json"],
-        "parameters": [
-          {
-            "name": "workspace",
-            "in": "path",
-            "description": "The workspace to search in; either the slug or the UUID in curly braces",
-            "required": true,
-            "type": "string"
-          },
-          {
-            "name": "search_query",
-            "in": "query",
-            "description": "The search query",
-            "required": true,
-            "type": "string"
-          },
-          {
-            "name": "page",
-            "in": "query",
-            "description": "Which page of the search results to retrieve",
-            "required": false,
-            "type": "integer",
-            "default": 1,
-            "format": "int32"
-          },
-          {
-            "name": "pagelen",
-            "in": "query",
-            "description": "How many search results to retrieve per page",
-            "required": false,
-            "type": "integer",
-            "default": 10,
-            "format": "int32"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful search",
-            "schema": { "$ref": "#/definitions/search_result_page" },
-            "examples": {
-              "application/json": {
-                "size": 1,
-                "page": 1,
-                "pagelen": 10,
-                "query_substituted": false,
-                "values": [
-                  {
-                    "type": "code_search_result",
-                    "content_match_count": 2,
-                    "content_matches": [
-                      {
-                        "lines": [
-                          { "line": 2, "segments": [] },
-                          {
-                            "line": 3,
-                            "segments": [
-                              { "text": "def " },
-                              { "text": "foo", "match": true },
-                              { "text": "():" }
-                            ]
-                          },
-                          {
-                            "line": 4,
-                            "segments": [{ "text": "    print(\"snek\")" }]
-                          },
-                          { "line": 5, "segments": [] }
-                        ]
-                      }
-                    ],
-                    "path_matches": [
-                      { "text": "src/" },
-                      { "text": "foo", "match": true },
-                      { "text": ".py" }
-                    ],
-                    "file": {
-                      "path": "src/foo.py",
-                      "type": "commit_file",
-                      "links": {
-                        "self": {
-                          "href": "https://api.bitbucket.org/2.0/repositories/my-workspace/demo/src/ad6964b5fe2880dbd9ddcad1c89000f1dbcbc24b/src/foo.py"
-                        }
-                      }
-                    }
-                  }
-                ]
-              }
-            }
-          },
-          "400": {
-            "description": "If the search request was invalid due to one of the\nfollowing reasons:\n\n* the specified type of target account doesn''t match the actual\naccount type;\n\n* malformed pagination properties;\n\n* missing or malformed search query, in the latter case an error\nkey will be returned in `error.data.key` property.\n",
-            "schema": { "$ref": "#/definitions/error" }
-          },
-          "404": {
-            "description": "Search is not enabled for the requested workspace, navigate to [https://bitbucket.org/search](https://bitbucket.org/search) to turn it on",
-            "schema": { "$ref": "#/definitions/error" }
-          },
-          "429": {
-            "description": "Too many requests, try again later",
-            "schema": { "$ref": "#/definitions/error" }
-          }
-        },
-        "security": [
-          { "oauth2": ["repository"] },
-          { "basic": [] },
-          { "api_key": [] }
-        ],
-        "x-atlassian-oauth2-scopes": [
-          {
-            "state": "Current",
-            "scheme": "oauth2",
-            "scopes": ["read:repository:bitbucket"]
-          }
-        ],
-        "x-atlassian-auth-types": ["api-token"]
-      }
     },
     "/workspaces/{workspace}/settings/gpg/public-key": {
       "get": {
@@ -19686,7 +19325,7 @@
             },
             "state": {
               "type": "string",
-              "description": "The configuration state returned by the merge queue service. Known values are `ACTIVE`, `PAUSED`, `DRAINING`, `SUSPENDED`, `INACTIVE`, and `UNKNOWN`. `ACTIVE` accepts entries; `PAUSED` accepts entries but pauses landing; `DRAINING` and `SUSPENDED` block entry; `INACTIVE` does not require queueing. Unknown values are returned unchanged and follow the existing queue behavior: only `DRAINING` and `SUSPENDED` block entry."
+              "description": "The configuration state returned by the merge queue service. Known values are `ACTIVE`, `DRAINING`, `INACTIVE`, and `UNKNOWN`. `ACTIVE` accepts entries; `DRAINING` blocks entry; `INACTIVE` does not require queueing. Unknown values are returned unchanged. The merge endpoint only accepts new entries when the state is `ACTIVE`."
             }
           },
           "required": ["uuid", "name", "state"],
@@ -19755,72 +19394,6 @@
           "type": "array",
           "items": { "$ref": "#/definitions/merge_queue_pullrequest" }
         }
-      }
-    },
-    "search_code_search_result": {
-      "type": "object",
-      "properties": {
-        "type": { "type": "string", "readOnly": true },
-        "content_match_count": {
-          "type": "integer",
-          "format": "int64",
-          "readOnly": true
-        },
-        "content_matches": {
-          "type": "array",
-          "readOnly": true,
-          "items": { "$ref": "#/definitions/search_content_match" }
-        },
-        "path_matches": {
-          "type": "array",
-          "readOnly": true,
-          "items": { "$ref": "#/definitions/search_segment" }
-        },
-        "file": { "readOnly": true, "$ref": "#/definitions/commit_file" }
-      }
-    },
-    "search_content_match": {
-      "type": "object",
-      "properties": {
-        "lines": {
-          "type": "array",
-          "readOnly": true,
-          "items": { "$ref": "#/definitions/search_line" }
-        }
-      }
-    },
-    "search_line": {
-      "type": "object",
-      "properties": {
-        "line": { "type": "integer", "format": "int32", "readOnly": true },
-        "segments": {
-          "type": "array",
-          "readOnly": true,
-          "items": { "$ref": "#/definitions/search_segment" }
-        }
-      }
-    },
-    "search_result_page": {
-      "type": "object",
-      "properties": {
-        "size": { "type": "integer", "format": "int64", "readOnly": true },
-        "page": { "type": "integer", "format": "int32", "readOnly": true },
-        "pagelen": { "type": "integer", "format": "int32", "readOnly": true },
-        "query_substituted": { "type": "boolean", "readOnly": true },
-        "next": { "type": "string", "format": "uri", "readOnly": true },
-        "previous": { "type": "string", "format": "uri", "readOnly": true },
-        "values": {
-          "type": "array",
-          "readOnly": true,
-          "items": { "$ref": "#/definitions/search_code_search_result" }
-        }
-      }
-    },
-    "search_segment": {
-      "type": "object",
-      "properties": {
-        "text": { "type": "string", "readOnly": true },
-        "match": { "type": "boolean", "readOnly": true }
       }
     },
     "paginated_pullrequests": {
@@ -20106,7 +19679,7 @@
         {
           "type": "object",
           "title": "Merge Queue Check",
-          "description": "Whether the destination branch requires queueing and its merge queue accepts pull requests. Only `DRAINING` and `SUSPENDED` queues block entry; `INACTIVE` queues do not require queueing. Omitted when no queue is configured for the destination branch, or when no queue is required and the pull request is not already queued. A failed queue configuration read fails the whole request with `500`.",
+          "description": "Whether the destination branch requires queueing and its merge queue accepts pull requests. `DRAINING` queues block entry; `INACTIVE` queues do not require queueing. Omitted when no queue is configured for the destination branch, or when no queue is required and the pull request is not already queued. A failed queue configuration read fails the whole request with `500`.",
           "properties": {
             "type": { "type": "string", "enum": ["merge_queue_check"] },
             "required": {
@@ -20521,7 +20094,7 @@
             },
             "enforced_signed_commits": {
               "type": "boolean",
-              "description": "Whether signed commits are required for this repository: true when the workspace has Premium and the repository, its project, or its workspace enforces them; otherwise false."
+              "description": "Whether signed commits are required for this repository:\n\n- true when the workspace is on a Premium plan and enforcement is enabled at the repository, project,\n  or workspace level;\n- otherwise false."
             },
             "project": { "$ref": "#/definitions/project" },
             "mainbranch": { "$ref": "#/definitions/branch" }
@@ -21557,6 +21130,10 @@
             "has_publicly_visible_repos": {
               "type": "boolean",
               "description": "\nIndicates whether the project contains publicly visible repositories.\nNote that private projects cannot contain public repositories."
+            },
+            "enforced_signed_commits": {
+              "type": "boolean",
+              "description": "Whether signed commits are required for this project:\n\n- true when the workspace is on a Premium plan and enforcement is enabled at the project or the\n  workspace level;\n- otherwise false."
             }
           },
           "additionalProperties": true
@@ -23437,7 +23014,7 @@
             },
             "enforced_signed_commits": {
               "type": "boolean",
-              "description": "The workspace's stored signed-commit enforcement setting. Unset values are returned as false. Enforcement requires a Premium plan."
+              "description": "Whether signed commits are required for this workspace:\n\n- true when enforcement is enabled at the workspace level, even if the workspace is no longer on a\n  Premium plan. Signed commits are only enforced on a Premium plan;\n- otherwise false."
             },
             "is_privacy_enforced": {
               "type": "boolean",
@@ -24011,7 +23588,7 @@
       "description": "A workspace is where you create repositories, collaborate on\nyour code, and organize different streams of work in your Bitbucket\nCloud account. Workspaces replace the use of teams and users in API\ncalls.\n"
     }
   ],
-  "x-revision": "d27a0f2c2bfc",
+  "x-revision": "7e8ef3454b8c",
   "x-atlassian-narrative": {
     "documents": [
       {
