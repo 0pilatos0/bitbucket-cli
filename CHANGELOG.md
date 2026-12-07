@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.6.2
+
+### Patch Changes
+
+- [#465](https://github.com/0pilatos0/bitbucket-cli/pull/465) [`b22ba82`](https://github.com/0pilatos0/bitbucket-cli/commit/b22ba82b8b205b285b39b9e3cbb177f04923636c) Thanks [@0pilatos0](https://github.com/0pilatos0)! - Refresh the bundled Bitbucket Cloud API spec, which drops the deprecated code search endpoints. `bb search code` now calls the workspace code search endpoint directly, so it keeps working for as long as Bitbucket still serves it.
+
+- [#464](https://github.com/0pilatos0/bitbucket-cli/pull/464) [`36595b5`](https://github.com/0pilatos0/bitbucket-cli/commit/36595b5ed4a53118af4217c744f095bf6e13d13a) Thanks [@0pilatos0](https://github.com/0pilatos0)! - Update Axios to 1.22 and Commander to 15.1.
+
 ## 2.6.1
 
 ### Patch Changes
