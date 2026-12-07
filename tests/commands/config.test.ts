@@ -14,6 +14,17 @@ import {
 } from '../setup.js';
 
 describe('GetConfigCommand', () => {
+  it('reads username from the current account', async () => {
+    const configService = createMockConfigService();
+    await configService.setCredentials({ username: 'alice', apiToken: 't' });
+    const output = createMockOutputService();
+
+    const command = new GetConfigCommand(configService, configService, output);
+    await command.execute({ key: 'username' }, { globalOptions: {} });
+
+    expect(output.logs).toContain('text:alice');
+  });
+
   it('should get defaultWorkspace value', async () => {
     const configService = createMockConfigService({
       defaultWorkspace: 'my-workspace',

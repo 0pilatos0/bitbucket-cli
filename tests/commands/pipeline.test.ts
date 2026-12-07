@@ -634,6 +634,19 @@ describe('StopPipelineCommand', () => {
 });
 
 describe('LogsPipelineCommand', () => {
+  it('names the missing pipeline on a 404', async () => {
+    const command = new LogsPipelineCommand(
+      createMockPipelinesApi({ pipelineNotFound: true }),
+      repoContextService(),
+      createMockGitService(),
+      createMockOutputService()
+    );
+
+    await expect(
+      command.execute({ id: '42' }, { globalOptions: {} })
+    ).rejects.toThrow('Pipeline 42 not found in workspace/repo.');
+  });
+
   it('should auto-pick the only step and print the raw log', async () => {
     let captured: unknown;
     let capturedAxios: unknown;

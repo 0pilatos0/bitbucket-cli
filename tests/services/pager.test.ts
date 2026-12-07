@@ -16,6 +16,20 @@ describe('resolvePagerCommand', () => {
 });
 
 describe('runPager', () => {
+  it.skipIf(process.platform === 'win32')(
+    'leaves Ctrl+C to the pager while it is open',
+    async () => {
+      const before = process.listenerCount('SIGINT');
+      const running = runPager(['sh', '-c', 'cat >/dev/null'], 'text');
+
+      expect(process.listenerCount('SIGINT')).toBe(before + 1);
+      process.emit('SIGINT');
+
+      expect(await running).toBe(true);
+      expect(process.listenerCount('SIGINT')).toBe(before);
+    }
+  );
+
   it('reports when the pager cannot be started', async () => {
     expect(await runPager(['bb-no-such-pager-binary'], 'text')).toBe(false);
   });

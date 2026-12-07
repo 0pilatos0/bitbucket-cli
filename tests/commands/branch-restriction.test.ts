@@ -480,6 +480,19 @@ describe('CreateBranchRestrictionCommand', () => {
 });
 
 describe('DeleteBranchRestrictionCommand', () => {
+  it('names the missing rule on a 404', async () => {
+    const { api } = createMockApi({ notFound: true });
+    const command = new DeleteBranchRestrictionCommand(
+      api,
+      repoContextService(),
+      createMockOutputService()
+    );
+
+    await expect(
+      command.execute({ id: '7', yes: true }, { globalOptions: {} })
+    ).rejects.toThrow('Branch restriction 7 not found in acme/');
+  });
+
   it('requires --yes', async () => {
     const { api, calls } = createMockApi();
     const command = new DeleteBranchRestrictionCommand(

@@ -22,7 +22,7 @@ import {
 import { BBError, ErrorCode } from '../../src/types/errors.js';
 import { RepositoriesApi } from '../../src/generated/api.js';
 import type { BBConfig } from '../../src/types/config.js';
-import { getTableRows } from '../helpers/output-logs.js';
+import { getJsonPayload, getTableRows } from '../helpers/output-logs.js';
 import { fakeApi, extractPaginationParams } from '../helpers/fake-api.js';
 import {
   makeRepo,
@@ -875,6 +875,38 @@ describe('CloneCommand', () => {
     );
     return { command, output, gitService, clonedUrls };
   }
+
+  it('reports the clone as JSON with --json', async () => {
+    const { command, output } = makeClone();
+    await command.execute(
+      { repository: 'workspace/repo' },
+      { globalOptions: { json: true } }
+    );
+
+    expect(getJsonPayload(output.logs)).toEqual({
+      success: true,
+      repository: 'workspace/repo',
+      path: 'repo',
+      cloneUrl: 'git@bitbucket.org:workspace/repo.git',
+    });
+  });
+
+  it('rejects a repository with more than two path segments', async () => {
+    const { command, clonedUrls } = makeClone();
+
+    await expect(
+      command.execute({ repository: 'a/b/c' }, { globalOptions: {} })
+    ).rejects.toThrow('Invalid repository format. Use workspace/repo');
+    expect(clonedUrls).toHaveLength(0);
+  });
+
+  it('rejects a repository with an empty name', async () => {
+    const { command } = makeClone();
+
+    await expect(
+      command.execute({ repository: 'workspace/' }, { globalOptions: {} })
+    ).rejects.toThrow('Invalid repository format.');
+  });
 
   it('should clone over SSH by default', async () => {
     const { command, output, clonedUrls } = makeClone();
