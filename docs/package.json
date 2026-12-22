@@ -16,8 +16,11 @@
     "@astrojs/starlight": "^0.42.11",
     "@fontsource-variable/dm-sans": "^5.3.1",
     "@fontsource-variable/jetbrains-mono": "^5.3.1",
-    "astro": "^7.4.14",
+    "astro": "^7.5.3",
     "sharp": "^0.35.6"
+  },
+  "overrides": {
+    "css-what": "8.1.0"
   },
   "devDependencies": {
     "starlight-llms-txt": "0.12.0"
