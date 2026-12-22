@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.6.3
+
+### Patch Changes
+
+- [#470](https://github.com/0pilatos0/bitbucket-cli/pull/470) [`3a4db86`](https://github.com/0pilatos0/bitbucket-cli/commit/3a4db86bddad724ba3f65730d0d61e1ea4add879) Thanks [@0pilatos0](https://github.com/0pilatos0)! - Refresh the bundled Bitbucket Cloud API spec, which adds the endpoint for resuming a pipeline step and the `closed_on` field on pull requests.
+
 ## 2.6.2
 
 ### Patch Changes
