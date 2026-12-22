@@ -23,7 +23,7 @@ let root: string;
 function run(
   cmd: string[],
   env: Record<string, string> = {}
-): { exitCode: number; stdout: string; stderr: string } {
+): { exitCode: number | null; stdout: string; stderr: string } {
   const result = Bun.spawnSync(cmd, {
     cwd: root,
     env: { ...process.env, HOME: join(root, 'home'), ...env },
