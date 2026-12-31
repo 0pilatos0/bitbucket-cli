@@ -151,7 +151,7 @@ jobs:
       # missing CODECOV_TOKEN never fails CI (add it as a repo secret to enable).
       - name: Upload coverage to Codecov
         if: matrix.os == 'ubuntu-latest'
-        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v5
+        uses: codecov/codecov-action@84b928902c8a96b3233d9019a0c1384c2a593d32 # v5
         with:
           files: ./coverage/lcov.info
           fail_ci_if_error: false
